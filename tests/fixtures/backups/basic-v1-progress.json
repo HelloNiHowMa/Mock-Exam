@@ -1,0 +1,52 @@
+{
+  "format": "mock-exam-progress",
+  "formatVersion": 1,
+  "engine": "2026-11-15",
+  "id": "qa-mock-basic",
+  "title": "QA 練習簿 basic-v1",
+  "exportedAt": "2026-12-14T11:10:37.330Z",
+  "state": {
+    "v": 1,
+    "stats": {},
+    "marks": {},
+    "extras": {},
+    "groups": {},
+    "resetAt": 0,
+    "prefs": {
+      "recall": true,
+      "t": 1797246637199,
+      "examMode": true
+    },
+    "session": {
+      "mode": "all",
+      "ids": [
+        2,
+        1,
+        3
+      ],
+      "i": 1,
+      "orders": {
+        "1": [
+          0,
+          1
+        ],
+        "2": [
+          1,
+          0
+        ],
+        "3": [
+          0,
+          1
+        ]
+      },
+      "arr": {},
+      "answers": {},
+      "done": false,
+      "exam": true,
+      "picks": {
+        "1": 0
+      }
+    },
+    "updatedAt": 1797246637329
+  }
+}
