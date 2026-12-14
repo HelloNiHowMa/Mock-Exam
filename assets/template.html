@@ -11,7 +11,24 @@
   2. id="bank-images"：題目用到的圖片，{"圖片代號": "data:image/...;base64,..." 或 "images/檔名.png"}。
   兩個區塊裡都不能出現 </script 這幾個字。
   下面的程式（引擎）不要改，之後有更新時才能直接換新版。
-  引擎版本：2026-11-15（填空題補上兩項：題目頁的「AI 解析」按鈕，和補充題表單新增填空題。題庫格式沒有變，沒有填空題的練習簿畫面和行為都和上一版相同。
+  引擎版本：2026-12-14（保護作答進度，修正四個會讓答案遺失或套錯題的問題。題庫格式沒有變；作答紀錄的格式向下相容，舊版引擎讀得到新存的紀錄。
+  1. 開始新的一回前先問：還沒交卷的模擬考（含只有一題的）和還沒做完的多題練習，按考我一題、題庫地圖、開始練習、整套模擬考、
+  易混淆題組、誤選分析或補充題的「練習」時，不再直接蓋掉，主頁先問「繼續原回合／放棄原回合，開始新的／取消」，按確認前不動原本那一回
+  （startSession 統一判斷 sessBusy；每日一題用同一個判斷停用按鈕）。只有一題的練習、做完只差看結果的那一回、交卷後的重練、
+  每日一題換一題和「再來一題」照舊不問。
+  2. 清除所有進度之後，清除前（含同一毫秒）的資料不再回來：匯入預覽和實際合併用同一組函式（mergePrefs、sessAfterReset）。
+  設定（prefs）早於清除時間的不收，整套模擬考的成績（fullRes）逐卷看時間；session 多存開始時間 t0，清除之前開始的那一回不從匯入或帳號接回，
+  其他裝置收到較新的清除時間時也丟掉自己那一回（沒有 t0 的舊存檔，只在它自己的紀錄已經知道這次清除時才接回）；
+  「這次不列入紀錄」和縮寫、填空題的「我其實答對了」不還原清除前的快照（snapOf）。
+  3. 題庫更新後續答：session 多存每題的內容指紋 qv（題幹和每個選項／項目各一個雜湊，不含正解和解析）。開頁面、匯入或同步後逐題比對
+  （reconcileSession）：只是選項或項目換了順序就照內容對回去（單選、複選、排序、配對、分類都包括）；其他改動對不上時清掉那一題的暫答，
+  題目上方提醒重新作答，記在 session.qvx。沒有 qv 的舊存檔看不出題目改過沒有：照選項位置存的暫答清掉、請重新作答，不猜；
+  填空、縮寫題的文字和已作答的練習照留。匯入預覽會寫出有幾題要重新作答。
+  4. 寫不進瀏覽器時說清楚：saveLocal 不再吞掉錯誤。空間不夠、瀏覽器不允許存資料（開頁面時先試寫一次）或 AI 解析寫不進去時，
+  每個畫面最上方都有提醒，可以「重試儲存」或「匯出備份」；主頁最下方本機和帳號同步的狀態分成兩句，各自照實際結果寫。
+  記憶體裡的進度照常保留，匯入後寫入失敗時，匯入結果也會說明。
+  驗證用的瀏覽器測試放在 tests/browser，見 tests/README.md。）
+  上一版 2026-11-15：填空題補上兩項：題目頁的「AI 解析」按鈕，和補充題表單新增填空題。題庫格式沒有變，沒有填空題的練習簿畫面和行為都和上一版相同。
   1. 填空題的 AI 解析：題庫裡的填空題（含 1001 以上的內建補充題）作答後，下方和單選、複選題一樣有「請 AI 解析這題」（要有 sample 能力）。
   提示詞給題目、標準答案、也接受的寫法和這題分不分大小寫，請 AI 說明答案的由來和容易寫錯的地方；情境題組的情境和附圖照樣帶上。
   題目指紋（aiFp）對填空題改算 ans、alts、cmp，改了這三項，舊的解析會標出可能已經過時；其他題型的指紋算法沒有動。
@@ -20,7 +37,7 @@
   預設用 config.fillCmp）、其他也算對的寫法（一行一個，最多 10 個）、解析（有「請 AI 幫忙寫」）和爭議題。判定和題庫裡的填空題完全相同。
   存在 state.extras：{k, type: "fill", q, ans, alts, cmp, e, flag, t}，題號 10000 + k，顯示成「補充填空題第 N 題」，排在題庫地圖的
   「補充題：填空題」。題目匯入收件匣放同樣格式的題目也讀得到。2026-11-14 以前的引擎讀到這種補充題會略過（不顯示、不出錯，紀錄留著）。）
-  上一版 2026-11-14：新增填空題：題庫格式多一種題型 type: "fill"。沒有填空題的練習簿，畫面和行為都和上一版相同。
+  更早 2026-11-14：新增填空題：題庫格式多一種題型 type: "fill"。沒有填空題的練習簿，畫面和行為都和上一版相同。
   1. 填空題：題目文字下方一個輸入框，學員自己把答案打出來。寫在 questions 裡、用一般題號，所以能放進情境題組、易混淆題組、章節和卷別。
   欄位：q（題目）、ans（標準答案，1 到 80 個字）、alts（其他也算對的寫法，最多 10 個）、cmp（這題分不分大小寫：exact 要相同、nocase 不分；
   沒寫就用 config.fillCmp，config 也沒寫就是 nocase）。
@@ -1050,6 +1067,10 @@ header.top{margin-bottom:26px}
 .chk{display:flex;align-items:center;gap:8px}
 .chk input{width:1.15em;height:1.15em;margin:0}
 .errs{background:var(--bad-bg);border-left:5px solid var(--red);border-radius:8px;padding:12px 14px;display:grid;gap:4px}
+.savewarn{margin:0 0 18px;gap:8px}
+.savewarn p{margin:0}
+.savewarn .row{margin-top:2px}
+.qvnote{background:var(--bad-bg);border-left:5px solid var(--amber);border-radius:8px;padding:10px 14px;margin:0 0 14px}
 .recall{display:grid;gap:10px;background:var(--surface);border:1.5px dashed var(--line);border-radius:10px;padding:18px}
 .recall-lead{font-weight:500}
 .recall-label{font-size:.9rem;color:var(--muted)}
@@ -1892,6 +1913,8 @@ function rebuildQ(){
 }
 function sanitizeSession(){
   const s = state.session; if (!s) return;
+  /* 開始時間不晚於清除進度的那一回不留（A2）。 */
+  if (!sessAfterReset(s, state.resetAt, state.resetAt)){ state.session = null; return; }
   const cur = s.ids[s.i];
   /* 多題的練習裡混進不可作答的題目時（例如練習存檔後題庫才更新）把那些題號去掉；
      只有一題的練習保留，那是從題庫地圖點進去看答案的那一回。 */
@@ -1902,8 +1925,125 @@ function sanitizeSession(){
     s.ids = ids; s.i = i;
   }
   if (!s.orders) s.orders = {};
+  reconcileSession(s);
   ids.forEach(n => { const len = optIdx(n).length; if (!s.orders[n] || s.orders[n].length !== len) s.orders[n] = shuffle(optIdx(n)); });
   ids.forEach(n => { initArr(s, n); initPlace(s, n); });
+}
+/* ---------- 題庫更新後續答（A3） ----------
+   開始一回時，session.qv[n] 記下每題的內容指紋「題幹指紋:項目指紋,項目指紋,…」。題幹指紋算題型、題目、題幹區塊、
+   附圖、所屬情境，分類題再加上分組標題和格子的標籤；項目是單選、複選的選項（含選項圖片），排序、分類的 items，配對的每一組。
+   正解和解析不算在內：只改正解時保留原本選的內容，交卷時照新的正解判分；只改解析完全不影響。
+   續答時（開頁面、匯入、帳號同步之後）逐題比對：
+   1. 指紋相同：不動。
+   2. 題幹相同、項目只是換了順序（而且沒有重複）：照內容把暫答、作答、選項順序、刪去和可能記號、拖拉的排列全部對回去。
+   3. 其他改動對不上：清掉那一題的暫答（模擬考交卷前的選擇、還沒送出的排列和記號）；練習裡已經作答的那題也從這一回拿掉，
+      作答紀錄（stats）照舊保留。session.qvx[n] 記下原因，題目上方提醒重新作答。
+   4. 2026-12-14 以前的引擎存的那一回沒有 qv，看不出題目改過沒有：照選項位置存的暫答（單選、複選、分類、排序、配對）清掉、
+      請重新作答，不猜原本選的是哪一個；填空、縮寫題的文字和練習裡已經作答的題目照留。
+   最後把 qv 換成現在的指紋。作答紀錄裡最近五次的作答內容（stats.p）仍是當時的選項位置，誤選分析可能對不上，見 known-issues.md。 */
+function qvHash(str){
+  let h = 0x811c9dc5;   // FNV-1a 32 位元，只用來比對內容有沒有變
+  for (let i = 0; i < str.length; i++){ h ^= str.charCodeAt(i); h = Math.imul(h, 0x01000193); }
+  return (h >>> 0).toString(36);
+}
+function qvImg(img){
+  if (Array.isArray(img)) return img.map(qvImg);
+  if (img && typeof img === "object"){ const src = String(img.src || ""); return [img.alt || "", src.length, src.slice(-48)]; }
+  return img || null;
+}
+function qvStr(n){
+  const q = byN[n]; if (!q) return "";
+  const cs = caseOf(n);
+  const frame = [q.type || "mcq", q.q || "", q.blk || null, qvImg(q.img), q.type === "abbr" ? q.cat || "" : null,
+    q.type === "cls" ? (q.groups || []).map(g => [g.t || "", (g.s || []).map(x => x.l || "")]) : null, cs ? [cs.title || "", cs.text || ""] : null];
+  const el = q.type === "order" || q.type === "cls" ? (q.items || []).map(x => JSON.stringify(x))
+    : q.type === "match" ? (q.pairs || []).map(x => JSON.stringify(x))
+    : Array.isArray(q.o) ? q.o.map((o, i) => JSON.stringify([o, Array.isArray(q.oimg) ? q.oimg[i] || null : null])) : [];
+  return qvHash(JSON.stringify(frame)) + ":" + el.map(qvHash).join(",");
+}
+function qvParse(v){
+  if (typeof v !== "string") return null;
+  const i = v.indexOf(":"); if (i < 0) return null;
+  return {f: v.slice(0, i), e: i + 1 < v.length ? v.slice(i + 1).split(",") : []};
+}
+/* 舊位置 → 新位置。只有項目一個不少、一個不多、沒有重複，只是換了順序時才對得上。 */
+function qvMap(a, b){
+  if (a.length !== b.length || new Set(a).size !== a.length || new Set(b).size !== b.length) return null;
+  const m = a.map(x => b.indexOf(x));
+  return m.every(j => j >= 0) ? m : null;
+}
+/* 照選項或項目位置存作答的題型（填空、縮寫題存文字，看圖自評的拖拉題不存排列）。 */
+function qvIndexed(n){ const q = byN[n]; return !!q && q.type !== "fill" && q.type !== "abbr" && q.type !== "imgdd"; }
+function qvRemap(s, n, m){
+  const q = byN[n];
+  const f = i => Number.isInteger(i) && i >= 0 && i < m.length ? m[i] : i;
+  const fa = a => Array.isArray(a) ? a.map(f) : a;
+  const an = s.answers[n];
+  if (q.type === "match"){
+    /* arr[左欄位置] = 右欄項目；配對整組換位置，左欄和右欄一起換。 */
+    const mv = a => { if (!Array.isArray(a) || a.length !== m.length) return a; const out = Array(a.length); a.forEach((x, i) => { out[m[i]] = f(x); }); return out; };
+    if (s.arr && s.arr[n]) s.arr[n] = mv(s.arr[n]);
+    if (an && Array.isArray(an.arr)) an.arr = mv(an.arr);
+  } else if (q.type === "order"){
+    if (s.arr && s.arr[n]) s.arr[n] = fa(s.arr[n]);
+    if (an && Array.isArray(an.arr)) an.arr = fa(an.arr);
+  } else if (q.type === "cls"){
+    if (s.place && s.place[n]) s.place[n] = fa(s.place[n]);
+    if (s.iord && s.iord[n]) s.iord[n] = fa(s.iord[n]);
+    if (an && Array.isArray(an.place)) an.place = fa(an.place);
+  } else {
+    if (s.orders && s.orders[n]) s.orders[n] = fa(s.orders[n]);
+    if (s.picks && s.picks[n] !== undefined) s.picks[n] = Array.isArray(s.picks[n]) ? s.picks[n].map(f) : f(s.picks[n]);
+    ["elim", "maybe", "msel"].forEach(k => { if (s[k] && Array.isArray(s[k][n])) s[k][n] = s[k][n].map(f); });
+    if (Number.isInteger(an)) s.answers[n] = f(an);
+    else if (an && Array.isArray(an.sel)) an.sel = an.sel.map(f).sort((x, y) => x - y);
+  }
+}
+/* 對不上時清掉那一題的暫答。known：有舊指紋、確定題目改過；沒有舊指紋（舊版存的）時只清照位置存的暫答。
+   回傳有沒有清掉作答（只重設排列和記號不算）。 */
+function qvClear(s, n, known){
+  let hit = false;
+  if (s.picks && s.picks[n] !== undefined && (known || qvIndexed(n))){ delete s.picks[n]; hit = true; }
+  if (known && s.answers[n] !== undefined && !s.submitted){
+    delete s.answers[n];
+    ["snap", "excluded", "revealed", "notes"].forEach(k => { if (s[k]) delete s[k][n]; });
+    hit = true;
+  }
+  if (s.answers[n] === undefined){
+    ["elim", "maybe", "msel", "arr", "place", "iord"].forEach(k => { if (s[k]) delete s[k][n]; });
+    if (known && s.orders) delete s.orders[n];
+  }
+  return hit;
+}
+function reconcileSession(s){
+  const cleared = [];
+  if (!s.qv || typeof s.qv !== "object") s.qv = {};
+  s.ids.forEach(n => {
+    if (!byN[n] || isVoid(n)) return;
+    const cur = qvStr(n), old = s.qv[n];
+    if (old === cur) return;
+    const po = qvParse(old), pc = qvParse(cur);
+    const m = po && po.f === pc.f ? qvMap(po.e, pc.e) : null;
+    if (m) qvRemap(s, n, m);
+    else if (qvClear(s, n, !!po)){ if (!s.qvx) s.qvx = {}; s.qvx[n] = po ? "changed" : "legacy"; cleared.push(n); }
+    s.qv[n] = cur;
+  });
+  return cleared;
+}
+/* 題目上方的提醒：這題的作答因為題庫更新被清掉、還沒重新作答時才出現。 */
+function qvNoteHTML(s, n){
+  const why = s.qvx && s.qvx[n];
+  if (!why || s.submitted || (s.exam ? examDone(s, n) : s.answers[n] !== undefined)) return "";
+  return `<p class="qvnote" role="note">${why === "legacy"
+    ? "這一回是較早版本的練習簿存的，沒有記下題目內容，無法確認原本的選擇和現在的題庫對得上，已先清除，請重新作答。"
+    : "題庫更新過這題，原本的作答對不上現在的題目，已先清除，請重新作答（作答紀錄照舊保留）。"}</p>`;
+}
+function qvPending(s, why){ return s && s.qvx ? s.ids.filter(n => s.qvx[n] && (!why || s.qvx[n] === why) && !(s.exam ? examDone(s, n) : s.answers[n] !== undefined)).length : 0; }
+/* 主頁和匯入結果的說明：分開寫「題庫改過」和「舊版存的、看不出來」兩種原因。 */
+function qvPendingText(s){
+  const c = qvPending(s, "changed"), l = qvPending(s, "legacy");
+  return (c ? `其中 ${c} 題因為題庫更新、對不上原本的作答，已先清除，要重新作答。` : "")
+    + (l ? `其中 ${l} 題的暫答是較早版本的練習簿存的，無法確認和現在的題庫對得上，已先清除，要重新作答。` : "");
 }
 /* 拖拉題：目前的排列存在 session.arr[n]，arr[i] 是放在第 i 個位置的項目原始編號；arr[i] === i 就是排對了。 */
 const DRAG_PROMPT = {order: "把下列項目排成正確的順序。", match: "把右欄的項目對到左欄正確的位置。"};
@@ -2384,7 +2524,7 @@ function startFull(k){
 }
 const KEY = SK.local;
 /* 和最上方說明的「引擎版本」一致，寫進匯出的備份檔。scripts/package_skill.py 會檢查兩邊有沒有對上。 */
-const ENGINE_VERSION = "2026-11-15";
+const ENGINE_VERSION = "2026-12-14";
 /* 主頁最下方的「檢查新版」：按下才連 GitHub，讀 main 分支 repo 根目錄的 VERSION（還沒有時改讀範本最上方的引擎版本）。
    連不到（離線、逾時，或 Claude artifact 不能連外）就給連結讓使用者自己看。引擎版本是日期加一個可有可無的小寫字母，直接比字串排先後。 */
 const ENGINE_REPO = "https://github.com/HelloNiHowMa/Mock-Exam";
@@ -2421,9 +2561,27 @@ function loadLocal(){
   try { const raw = localStorage.getItem(KEY); if (!raw) return null; const s = JSON.parse(raw); return validState(s) ? normalize(s) : null; }
   catch(e){ return null; }
 }
-function saveLocal(){ try { localStorage.setItem(KEY, JSON.stringify(state)); } catch(e){} }
+/* 寫進瀏覽器的結果（引擎版本 2026-12-14 起）：寫不進去時不吞掉錯誤。store.ok 是最後一次寫作答紀錄成功沒有，
+   store.err 是原因（quota 空間不夠、denied 瀏覽器不允許、other 其他），store.ai 是 AI 解析最後一次寫入失敗。
+   畫面最上方的提醒（saveWarnHTML）和主頁最下方的本機狀態都看這裡；記憶體裡的進度照常保留，可以重試或匯出備份。 */
+const store = {ok: true, err: "", ai: false};
+function storeErr(e){
+  const n = e && e.name;
+  if (n === "QuotaExceededError" || n === "NS_ERROR_DOM_QUOTA_REACHED" || (e && (e.code === 22 || e.code === 1014))) return "quota";
+  return n === "SecurityError" ? "denied" : "other";
+}
+function saveLocal(){
+  let ok = true, err = "";
+  try { localStorage.setItem(KEY, JSON.stringify(state)); } catch(e){ ok = false; err = storeErr(e); }
+  const changed = ok !== store.ok || err !== store.err;
+  store.ok = ok; store.err = err;
+  if (changed) paintSave();
+  return ok;
+}
 
 let state = loadLocal() || blankState();
+/* 開頁面時先試寫一個暫時的鍵：瀏覽器不允許存資料時（隱私設定、部分無痕視窗），作答前就看得到提醒。 */
+try { localStorage.setItem(KEY + "-probe", "1"); localStorage.removeItem(KEY + "-probe"); } catch(e){ store.ok = false; store.err = storeErr(e); }
 /* 這一回是否已經全部作答完（模擬考交卷前不算）。只有一題而且已經答完的練習視同結束。
    不可作答的題目不會有作答，當成已作答：只看一題不可作答的題目那一回，離開後就算結束，主頁不提示「未完成的練習」。 */
 function sessAllAnswered(s){ return !!(s && !s.exam && Array.isArray(s.ids) && s.ids.length && s.answers && s.ids.every(n => s.answers[n] !== undefined || isVoid(n))); }
@@ -2630,16 +2788,41 @@ function commit(){ state.updatedAt = Date.now(); saveLocal(); scheduleRemote(); 
 
 /* ---------- account sync (db + user capabilities), with local fallback ---------- */
 const remote = {ref:null, writing:false, dirty:false, timer:null, retried:false, mode:"connecting"};
+/* 主頁最下方的儲存狀態：本機（這台裝置的瀏覽器）和帳號同步分成兩句，各自照實際結果寫。
+   沒有帳號同步能力時（mode 是 local）只有本機那一句。 */
 const SYNC_TEXT = {
   connecting:"正在確認能否同步到你的帳號…",
   synced:"進度會同步到你的 Claude 帳號，換裝置也能接著練。",
-  local:"進度存在這台裝置的瀏覽器裡。",
-  error:"暫時無法同步到帳號，進度先存在這台裝置，稍後會再試。"
+  local:"",
+  error:"暫時無法同步到帳號，稍後會再試。"
 };
+function localStatusText(){ return store.ok ? "進度存在這台裝置的瀏覽器裡。" : "進度沒有存進這台裝置的瀏覽器（見頁面最上方的說明）。"; }
+function syncHTML(){ return `<span id="sync-local" tabindex="-1">${localStatusText()}</span>${SYNC_TEXT[remote.mode] ? ` <span id="sync-remote">${SYNC_TEXT[remote.mode]}</span>` : ""}`; }
 function setSync(m){
   remote.mode = m;
-  const el = document.getElementById("sync"); if (el) el.textContent = SYNC_TEXT[m];
+  const el = document.getElementById("sync"); if (el) el.innerHTML = syncHTML();
   const w = document.getElementById("bk-wait"); if (w && m !== "connecting") w.hidden = true;   // 備份區「還在讀取帳號」的提醒
+  paintSave();
+}
+/* 寫不進瀏覽器時，每個畫面最上方都有這段提醒：原因、目前的作答只在這個分頁裡、重試和匯出備份。
+   有帳號同步時作答紀錄還會存到帳號，但模擬考交卷前的作答只寫在這台裝置，一樣會不見。 */
+function saveWarnHTML(){
+  if (store.ok && !store.ai) return "";
+  const why = store.err === "quota" ? "瀏覽器的儲存空間不夠" : store.err === "denied" ? "這個瀏覽器目前不允許網頁存資料（例如隱私設定或某些無痕視窗）" : "瀏覽器拒絕寫入";
+  const live = f => { try { return f(); } catch(e){ return false; } };   // 開頁面初期 remote、aiRemote 可能還沒宣告
+  const synced = live(() => remote.mode === "synced");
+  const p = [];
+  if (!store.ok) p.push(`<p><strong>進度沒有存進這台裝置的瀏覽器</strong>：${why}。${synced ? "作答紀錄仍會同步到你的 Claude 帳號，但模擬考交卷前的作答只在這個分頁裡，" : "目前的作答只在這個分頁裡，"}關掉或重新整理頁面就會不見。可以先匯出備份檔，騰出空間或改好瀏覽器設定後再按「重試儲存」。</p>`);
+  if (store.ai) p.push(`<p>剛寫好的 AI 解析也沒有存進這台裝置的瀏覽器。AI 解析不在進度備份檔裡，匯出也帶不走${live(() => !!aiRemote.db) ? "；帳號裡另外存了一份" : "，關掉頁面後要重新產生"}。</p>`);
+  return `<div class="errs savewarn" id="savewarn" role="alert">${p.join("")}<div class="row"><button class="btn ghost" data-act="save-retry">重試儲存</button>${store.ok ? "" : `<button class="btn ghost" data-act="save-export">匯出備份</button>`}</div></div>`;
+}
+/* 儲存狀態改變時只更新提醒和本機狀態那一句，不重畫整頁（作答、輸入中的內容和焦點不動）。 */
+function paintSave(){
+  const app = document.getElementById("app"); if (!app) return;
+  const html = saveWarnHTML(), old = document.getElementById("savewarn");
+  if (old){ if (html) old.outerHTML = html; else old.remove(); }
+  else if (html) app.insertAdjacentHTML("afterbegin", html);
+  const sl = document.getElementById("sync-local"); if (sl) sl.textContent = localStatusText();
 }
 function clone(x){ return JSON.parse(JSON.stringify(x)); }
 
@@ -2688,18 +2871,45 @@ function stateV(){ return state.v === 2 ? 2 : 1; }
 function body(){
   return JSON.parse(JSON.stringify({v:stateV(), stats: state.stats, marks: state.marks, resetAt: state.resetAt, prefs: state.prefs, extras: state.extras, groups: state.groups, session: state.session || null, updatedAt: state.updatedAt}));
 }
+/* ---------- 「清除所有進度」之前的資料不再回來（A2） ----------
+   resetAt 是墓碑：早於它或和它同一毫秒的作答紀錄、標記、設定和那一回練習，不論從匯入、帳號同步、
+   「這次不列入紀錄」還原快照、改判或改回列入，都不再收下。匯入預覽（bkPlan）和實際合併（mergeRemote）用同一組函式。 */
+function prefsT(p){ return p && typeof p.t === "number" && isFinite(p.t) ? p.t : 0; }
+/* 設定整包取較新的，但清除之前存的不收：按清除的那台設定回到預設，其他裝置收到清除時間後也一樣。
+   整套模擬考的成績（fullRes）每一卷各有時間，清除之前的那幾卷另外拿掉（設定是清除之後才改的也一樣）。 */
+function mergePrefs(a, b, resetAt){
+  let p = a;
+  if (isPlainObj(b) && prefsT(b) > resetAt && prefsT(b) > prefsT(a)) p = clone(b);
+  if (resetAt && prefsT(p) > 0 && prefsT(p) <= resetAt) p = {recall: true, t: 0};
+  const f = p && p.fullRes;
+  if (resetAt && isPlainObj(f)){
+    const keep = {};
+    Object.keys(f).forEach(k => { if (f[k] && typeof f[k].t === "number" && f[k].t > resetAt) keep[k] = f[k]; });
+    if (Object.keys(keep).length !== Object.keys(f).length) p = Object.assign({}, p, {fullRes: keep});
+  }
+  return p;
+}
+/* 這一回是不是在清除之後才開始的。t0 是開始的時間（引擎版本 2026-12-14 起）。沒有 t0 的舊存檔看不出來，
+   只有它自己的紀錄已經知道這次清除（known 是那份紀錄的 resetAt）時才算清除之後的：清除時會一併丟掉正在做的那一回。 */
+function sessAfterReset(s, resetAt, known){
+  if (!resetAt) return true;
+  if (typeof s.t0 === "number") return s.t0 > resetAt;
+  return (known || 0) >= resetAt;
+}
 function mergeRemote(r, adoptNewerSession){
   const before = JSON.stringify([state.stats, state.marks, state.prefs, state.extras, state.groups]);
   state.extras = clone(mergeMaps(state.extras || {}, r.extras || {}, 0));
   state.groups = clone(mergeMaps(state.groups || {}, r.groups || {}, 0));
-  if (r.prefs && typeof r.prefs === "object" && (r.prefs.t || 0) > (state.prefs.t || 0)) state.prefs = clone(r.prefs);
   const resetAt = Math.max(state.resetAt || 0, typeof r.resetAt === "number" ? r.resetAt : 0);
+  state.prefs = mergePrefs(state.prefs, r.prefs, resetAt);
   const rTime = typeof r.updatedAt === "number" ? r.updatedAt : 0;
   state.stats = clone(mergeMaps(state.stats, r.stats || {}, resetAt));
   state.marks = clone(mergeMaps(state.marks, r.marks || {}, resetAt));
   let sessionChanged = false;
+  /* 這裡正在做的那一回早於對方的清除時間：和按清除的那台一樣丟掉。 */
+  if (state.session && !sessAfterReset(state.session, resetAt, state.resetAt)){ state.session = null; sessionChanged = true; }
   if (adoptNewerSession && rTime > state.updatedAt){
-    const rs = r.session && !sessOver(r.session) ? clone(r.session) : null;
+    const rs = r.session && !sessOver(r.session) && sessAfterReset(r.session, resetAt, r.resetAt) ? clone(r.session) : null;
     if (rs && rs.timer){ rs.timer.since = null; rs.timer.sinceN = null; }
     sessionChanged = JSON.stringify(rs) !== JSON.stringify(state.session);
     state.session = rs;
@@ -2827,14 +3037,54 @@ setInterval(() => {
   }
 }, 500);
 
+/* ---------- 換成新的一回之前先問（A1） ----------
+   還沒交卷的模擬考（不論幾題），和還沒做完的多題練習，都算未完成。開始任何新的一回（考我一題、題庫地圖、開始練習、
+   整套模擬考、易混淆題組、誤選分析、補充題的「練習」……）都經過 startSession，這裡統一先問：繼續原回合、取消，
+   或放棄原回合再開始新的；按下確認前不動原本那一回。只有一題的練習（考我一題、每日一題、地圖點一題）和
+   已經做完、只差看結果的那一回不用問：作答紀錄在作答當下就存好了。交卷後的重練、每日一題換一題和「再來一題」照舊。 */
+function sessBusy(s){
+  if (!s || sessOver(s) || s.submitted) return false;
+  return s.exam ? true : s.ids.length > 1 && !sessAllAnswered(s);
+}
+let replaceAsk = null;   // {run: 確認放棄後要做的事, label: 新的一回怎麼稱呼}
+function sessLabel(mode, opts){
+  if (opts.full !== undefined && SET_BY[opts.full]) return `${SET_BY[opts.full].name}整套模擬考`;
+  if (opts.exam) return "新的模擬考";
+  return mode === "lucky" ? "考我一題" : mode === "daily" ? "每日一題" : mode === "single" ? "這一題" : "新的練習";
+}
+function askReplace(run, label){
+  replaceAsk = {run, label};
+  view = "home";
+  render();
+  const h = document.getElementById("replace-h");
+  if (h){ h.focus({preventScroll: true}); const sec = document.getElementById("replace-ask"); if (sec && sec.scrollIntoView) sec.scrollIntoView({block: "center"}); }
+}
+function replaceAskHTML(s){
+  const what = s.exam ? (s.full !== undefined && SET_BY[s.full] ? `${esc(SET_BY[s.full].name)}整套模擬考` : "模擬考") : "練習";
+  const prog = s.exam ? `還沒交卷，已作答 ${s.ids.filter(x => examDone(s, x)).length} / ${s.ids.length} 題` : `做到第 ${s.i + 1} / ${s.ids.length} 題`;
+  const loss = s.exam ? "放棄的話，這回還沒交卷的作答不會留下，也不會計入紀錄。" : "放棄的話，已經作答的題目紀錄都已存好，只是不能再接著做這一回。";
+  return `<section class="resume" id="replace-ask" role="alertdialog" aria-labelledby="replace-h" aria-describedby="replace-d">
+    <h3 id="replace-h" tabindex="-1" style="margin:0">要開始${esc(replaceAsk.label)}嗎？</h3>
+    <p id="replace-d" style="margin:0">上一回${what}${prog}。開始${esc(replaceAsk.label)}就要放棄那一回。${loss}</p>
+    <div class="row"><button class="btn primary" data-act="replace-keep">繼續原回合</button><button class="btn ghost" data-act="replace-go">放棄原回合，開始${esc(replaceAsk.label)}</button><button class="btn text" data-act="replace-cancel">取消</button></div>
+  </section>`;
+}
 function startSession(ids, mode, opts){
   opts = opts || {};
+  if (!opts.force && sessBusy(state.session)){
+    askReplace(() => startSession(ids, mode, Object.assign({}, opts, {force: true})), sessLabel(mode, opts));
+    return;
+  }
+  replaceAsk = null;
   const list = opts.keepOrder ? ids.slice() : shuffle(ids.slice());
   const orders = {};
   list.forEach(n => { orders[n] = shuffle(optIdx(n)); });
   const arr0 = {};
   list.forEach(n => { const q = byN[n]; if (q && (q.type === "order" || q.type === "match")) arr0[n] = derange(dragLen(q)); });
-  state.session = {mode, ids:list, i:0, orders, arr: arr0, answers:{}, done:false};
+  /* t0：開始的時間，用來判斷這一回在不在「清除所有進度」之後（A2）；qv：每題的內容指紋，題庫更新後用來對回暫答（A3）。 */
+  const qv = {};
+  list.forEach(n => { qv[n] = qvStr(n); });
+  state.session = {mode, ids:list, i:0, orders, arr: arr0, answers:{}, done:false, t0: Math.max(Date.now(), (state.resetAt || 0) + 1), qv};
   Object.keys(drills).forEach(k => { delete drills[k]; });
   list.forEach(n => initPlace(state.session, n));
   clsSel = null;
@@ -2898,10 +3148,12 @@ function answer(oi){
 /* 不列入紀錄：作答前先存下這題原本的紀錄；取消時還原它（時間戳記更新，同步時才不會被舊的那次作答蓋回來），
    改回列入時再重新記一次。 */
 function saveSnap(n){ const s = state.session; if (!s.snap) s.snap = {}; s.snap[n] = state.stats[n] ? clone(state.stats[n]) : null; }
+/* 存下來的快照早於清除進度（或同一毫秒）時當成沒有紀錄：那是清除前的資料，不能還原（A2）。 */
+function snapOf(n){ const s = state.session, p = s && s.snap ? s.snap[n] : null; return p && (p.t || 0) > (state.resetAt || 0) ? p : null; }
 function canExclude(n){ const s = state.session; return !!(s && s.answers[n] !== undefined && s.snap && Object.prototype.hasOwnProperty.call(s.snap, n)); }
 function isExcluded(n){ const s = state.session; return !!(s && s.excluded && s.excluded[n]); }
 function restoreSnap(n){
-  const prev = state.session.snap[n];
+  const prev = snapOf(n);
   const now = Math.max(Date.now(), HIST_START + 1);
   if (prev){ const r = clone(prev); if ((r.t || 0) <= HIST_START) r.h = ""; r.t = now; state.stats[n] = r; }
   else state.stats[n] = {c: 0, w: 0, s: 0, last: "", h: "", t: now};
@@ -3022,7 +3274,7 @@ function overrideAbbr(){
   const s = state.session; if (!s) return;
   const n = currentN(); const a = s.answers[n];
   if (!a || a.ok || !s.snap || !Object.prototype.hasOwnProperty.call(s.snap, n)) return;
-  const prev = s.snap[n];
+  const prev = snapOf(n);
   if (prev) state.stats[n] = clone(prev); else delete state.stats[n];
   record(n, true, a.text);
   a.ok = true; a.override = true;
@@ -3258,7 +3510,7 @@ function examBodyHTML(s, n, q){
   <div class="pbar" aria-hidden="true"><span style="width:${Math.round(done / total * 100)}%"></span></div>
   <p class="gtag">${s.full !== undefined && SET_BY[s.full] ? `${esc(SET_BY[s.full].name)}整套模擬考` : "模擬考"}：交卷後才會看到答案（已作答 ${done} / ${total} 題）</p>${casePanelHTML(n)}
   <div class="qhead"><h2 id="qh" tabindex="-1">${kind === "abbr" ? "縮寫題" : esc(qLabel(n))}</h2><span class="src${isUserExtra(n) ? " src-extra" : ""}">${srcName(n)}</span>${tag ? `<span class="src">${tag}</span>` : ""}${q.from ? `<span class="src">變化自${esc(qLabel(q.from))}</span>` : ""}<button class="markbtn" id="markbtn" data-act="mark" aria-pressed="${isMarked(n)}"><svg viewBox="0 0 14 16" aria-hidden="true"><path d="M2 1.5h10v13l-5-3.6-5 3.6z"/></svg>${isMarked(n) ? "已標記" : "標記待檢查"}</button></div>
-  ${body}
+  ${qvNoteHTML(s, n)}${body}
   <div class="exam-nav">
     <button class="btn ghost" data-act="exam-prev" ${s.i === 0 ? "disabled" : ""}>上一題</button>
     <button class="btn ghost" data-act="exam-next" ${s.i === total - 1 ? "disabled" : ""}>下一題</button>
@@ -3378,7 +3630,10 @@ function luckyNote(){
 }
 function luckyGo(exclude){
   const n = luckyPick(exclude);
-  if (n === null){ state.session = null; commit(); view = "home"; render(true); return; }
+  if (n === null){
+    if (!sessBusy(state.session)){ state.session = null; commit(); }   // 抽不到題目時也不能清掉未完成的那一回（A1）
+    view = "home"; render(true); return;
+  }
   startSession([n], "lucky");
 }
 /* ---------- 每日一題 ----------
@@ -3461,8 +3716,7 @@ function dailyMark(n, ok){
   state.prefs = Object.assign({}, state.prefs, {daily: Object.assign({}, cur, {done: true, ok: !!ok}), t: Date.now()});
 }
 function dailyGo(){
-  const s = state.session;
-  if (s && !s.done && s.ids.length > 1 && !sessAllAnswered(s)) return;
+  if (sessBusy(state.session)) return;   // 和其他入口同一套判斷（A1）：按鈕這時是停用的
   const d = dailyToday();
   if (!d || d.done){ render(); return; }
   const opts = {};
@@ -3522,12 +3776,11 @@ function dailyHomeHTML(){
   const cur = pref("daily");
   const today = cur && cur.d === dailyDayKey() && dailyUsable(cur) ? cur : null;
   const list = dailyAll().map(q => q.n).filter(dailyOk);
-  const s = state.session;
-  const busy = !!(s && !s.done && s.ids.length > 1 && !sessAllAnswered(s));
+  const busy = sessBusy(state.session);
   const waiting = list.filter(dailyNeedsReview).length;
   let note;
   if (today && today.done) note = `今天這題做完了（${today.ok ? "答對" : "答錯，" + DAILY_REV[0] + " 天後會再考一次"}）。明天會換一題。`;
-  else if (busy) note = "有一回練習還沒做完，先繼續或放棄那一回，再做每日一題。";
+  else if (busy) note = state.session.exam ? "有一回模擬考還沒交卷，先繼續或放棄那一回，再做每日一題。" : "有一回練習還沒做完，先繼續或放棄那一回，再做每日一題。";
   else if (today) note = `今天的題目已經抽好，還沒作答。`;
   else note = `一天一題，每天不重複：${DAILY_COOL} 天內做過的題目不抽；答錯的題目 ${DAILY_REV[0]} 天後回來，連續答對再拉長到 ${DAILY_REV.slice(1).join("、")} 天；新題和錯題複習輪流。作答前可以換一題（一天一次），換掉的題目延後 ${DAILY_HOLD} 天。沿用下方的題型和題目來源設定${chFreeNote()}。`;
   if (today && today.sw !== undefined){
@@ -3832,7 +4085,13 @@ const AIKEY = SK.aiLocal;
 let aiNotes = (() => { try { const r = JSON.parse(localStorage.getItem(AIKEY) || "{}"); return r && typeof r === "object" ? r : {}; } catch(e){ return {}; } })();
 const aiRemote = {db: null, uid: null, loaded: {}};
 let qai = {n: null, busy: false, ctl: null, text: "", msg: ""};
-function saveAiLocal(){ try { localStorage.setItem(AIKEY, JSON.stringify(aiNotes)); } catch(e){} }
+/* AI 解析寫不進瀏覽器時也要讓人知道（A4）：它不在進度備份檔裡，匯出也帶不走。 */
+function saveAiLocal(){
+  let ok = true;
+  try { localStorage.setItem(AIKEY, JSON.stringify(aiNotes)); } catch(e){ ok = false; }
+  if (store.ai === ok){ store.ai = !ok; paintSave(); }
+  return ok;
+}
 /* 題目指紋：AI 解析寫好時一起存下當時的題目內容指紋 h（題型、題目、選項、答案、題幹區塊、附圖代號、所屬情境）。
    之後題目改了內容、題號沒變，指紋就對不上，畫面標出這段解析可能過時，列印的複習講義也不印（known-issues.md KI-006）。
    解析 e、oe、章節、卷別、學習目標不算在內，改這些不會讓解析變成過時。引擎版本 2026-10-29 以前存的解析沒有 h，沒辦法判斷，照常顯示。 */
@@ -4773,11 +5032,22 @@ function bkPlan(r, meta){
   const st = bkDiff(state.stats, r.stats, resetAt), mk = bkDiff(state.marks, r.marks, resetAt);
   const ex = bkDiff(state.extras || {}, r.extras, 0), gr = bkDiff(state.groups || {}, r.groups, 0);
   const sameBook = meta.wrapped && meta.id === CONFIG.id;
-  const prefs = (r.prefs.t || 0) > ((state.prefs && state.prefs.t) || 0);
-  const sess = sameBook && !state.session && !!r.session && !sessOver(r.session);
+  /* 設定和那一回練習用和 mergeRemote 同一組函式判斷（A2），預覽寫的就是實際會發生的。 */
+  const mp = mergePrefs(state.prefs, r.prefs, resetAt);
+  const prefsChg = JSON.stringify(mp) !== JSON.stringify(state.prefs);
+  const prefs = prefsChg && prefsT(mp) > 0 && prefsT(mp) === prefsT(r.prefs);   // 改用備份裡較新的設定
+  const prefsDrop = prefsChg && !prefs;                                          // 這裡清除之前的設定或整卷成績不留
+  const localDrop = !!state.session && !sessAfterReset(state.session, resetAt, state.resetAt);
+  const localKeep = !!state.session && !localDrop;
+  const rsOk = !!r.session && !sessOver(r.session);
+  const sessOld = sameBook && !localKeep && rsOk && !sessAfterReset(r.session, resetAt, r.resetAt);
+  const sess = sameBook && !localKeep && rsOk && !sessOld;
+  /* 要接手的那一回先照現在的題庫對一次（A3），預覽寫出有幾題的暫答要重新作答。 */
+  let qvClr = 0, qvLegacy = false;
+  if (sess){ const c = clone(r.session); qvLegacy = !isPlainObj(c.qv); qvClr = reconcileSession(c).length; }
   const newReset = (r.resetAt || 0) > (state.resetAt || 0);
-  const changes = st.add + st.upd + st.lost + mk.add + mk.upd + mk.lost + ex.add + ex.upd + gr.add + gr.upd + (prefs ? 1 : 0) + (sess ? 1 : 0) + (newReset ? 1 : 0);
-  return {resetAt, st, mk, ex, gr, sameBook, prefs, sess, newReset, changes};
+  const changes = st.add + st.upd + st.lost + mk.add + mk.upd + mk.lost + ex.add + ex.upd + gr.add + gr.upd + (prefsChg ? 1 : 0) + (sess ? 1 : 0) + (localDrop ? 1 : 0) + (newReset ? 1 : 0);
+  return {resetAt, st, mk, ex, gr, sameBook, prefs, prefsDrop, sess, sessOld, localDrop, qvClr, qvLegacy, newReset, changes};
 }
 function bkLoad(text, src){
   bk.msg = null; bk.pending = null; bk.out = "";
@@ -4804,7 +5074,7 @@ function bkConfirm(){
   try {
     const r = clone(p.r);
     mergeRemote(r, false);   // false：不拿備份的練習存檔換掉這裡的
-    if (p.plan.sess && !state.session && r.session && !sessOver(r.session)){
+    if (p.plan.sess && !state.session && r.session && !sessOver(r.session) && sessAfterReset(r.session, state.resetAt, r.resetAt)){
       const rs = r.session;
       if (rs.timer){ rs.timer.since = null; rs.timer.sinceN = null; }
       state.session = rs;
@@ -4826,13 +5096,14 @@ function bkConfirm(){
     if (ex.add + ex.upd) parts.push(`補充題 ${ex.add + ex.upd} 筆`);
     if (gr.add + gr.upd) parts.push(`自訂題組 ${gr.add + gr.upd} 筆`);
     if (JSON.stringify(before.prefs) !== JSON.stringify(state.prefs)) parts.push("設定改用備份裡較新的");
-    if (!before.session && state.session) parts.push("接手備份裡還沒做完的練習");
+    if (!before.session && state.session) parts.push("接手備份裡還沒做完的練習" + (qvPending(state.session) ? `（${qvPendingText(state.session).replace(/。$/, "")}）` : ""));
+    if (before.session && !state.session) parts.push("這裡在清除進度之前開始的那一回已一併清除");
     const gone = [st.del ? `${st.del} 題作答紀錄` : "", mk.del ? `${mk.del} 筆標記` : ""].filter(Boolean);
     msg = (parts.length ? `已匯入：${parts.join("；")}。` : "已匯入。")
       + (gone.length ? `早於 ${bkStamp(state.resetAt)} 清除進度的 ${gone.join("和 ")}已清除。` : "")
       + (remote.ref ? "也會同步到你的 Claude 帳號。" : "");
     state.updatedAt = Date.now();
-    saveLocal();
+    if (!saveLocal()) msg += "但這次匯入沒有存進這台裝置的瀏覽器（見頁面最上方的說明），請先匯出備份或按「重試儲存」。";
     scheduleRemote(0);
   } catch(e){
     state = before;
@@ -4851,6 +5122,7 @@ function bkPreviewHTML(p){
   if (!m.wrapped || !m.id) warn.push(`這份資料沒有標示來自哪一份練習簿（不是用「匯出」產生的）。請先確認它是這份${nm(CONFIG.title, CONFIG.id)}的紀錄：作答紀錄是照題號存的，別份練習簿的紀錄會掛到這裡同號的題目上，匯入後就分不開了。`);
   else if (!P.sameBook) warn.push(`這份備份來自另一份練習簿${nm(m.title, m.id)}，不是這份${nm(CONFIG.title, CONFIG.id)}。作答紀錄是照題號存的，兩份練習簿的題號對不起來，匯入後紀錄會掛到這裡同號的題目上，而且分不開。`);
   if (warn.length && P.st.unknown) warn.push(`其中 ${P.st.unknown} 題的題號在這份練習簿裡找不到。`);
+  if (P.localDrop) warn.push(`這裡正在做的那一回是在 ${bkStamp(P.resetAt)} 清除進度之前開始的，匯入後會一併清除。`);
   const lost = [P.st.lost ? `${P.st.lost} 題作答紀錄` : "", P.mk.lost ? `${P.mk.lost} 筆標記` : ""].filter(Boolean).join("和 ");
   if (lost) warn.push(P.newReset
     ? `這份備份記錄你在 ${bkStamp(P.resetAt)} 清除過所有進度：這裡在那之前的 ${lost}會一併清除。`
@@ -4865,7 +5137,12 @@ function bkPreviewHTML(p){
   if (P.gr.add + P.gr.upd) other.push(`自訂題組 ${P.gr.add + P.gr.upd} 筆`);
   if (other.length) items.push(`另外會加入或更新：${other.join("、")}。`);
   if (P.prefs) items.push(`設定（題型${CHAPTERS.length ? "、章節" : ""}${CASES.length ? "、情境題組" : ""}、作答方式、計時等）改用備份裡的，因為備份的比較新。`);
+  if (P.prefsDrop) items.push(`這裡在 ${bkStamp(P.resetAt)} 清除進度之前存的設定和整套模擬考成績不會保留。`);
   if (P.sess) items.push(`備份裡有一回還沒做完的練習（${p.r.session.ids.length} 題），匯入後可以接著做。`);
+  if (P.sess && P.qvClr) items.push(P.qvLegacy
+    ? `備份裡這一回是較早版本的練習簿存的，沒有記下題目內容，無法確認原本的選擇和現在的題庫對得上：接手後其中 ${P.qvClr} 題的暫答會清除、請重新作答，其他進度照留。`
+    : `備份之後題庫改過其中 ${P.qvClr} 題，對不上的暫答會清除、請重新作答；只是選項換了順序的題目會照內容對回去。`);
+  if (P.sessOld) items.push(`備份裡那一回沒做完的${p.r.session.exam ? "模擬考" : "練習"}是在 ${bkStamp(P.resetAt)} 清除進度之前開始的，不接回。`);
   if (P.newReset && !P.st.lost && !P.mk.lost) items.push(`備份記錄你在 ${bkStamp(P.resetAt)} 清除過所有進度；匯入後這裡也以這個時間為準，比它早的紀錄之後都不會再收下。`);
   const src = m.wrapped
     ? `${nm(m.title, m.id)}${m.exportedAt ? `，${bkStamp(m.exportedAt)} 匯出` : ""}${m.engine ? `，引擎版本 ${esc(m.engine)}` : ""}`
@@ -5173,8 +5450,8 @@ function renderHome(){
     const avail = liveQ.some(q => srcOk(q.n) && typeOk(q.n));
     return `<div class="lucky"><button class="btn primary big" data-act="lucky" ${avail ? "" : "disabled"}>考我一題</button><p class="note">${luckyNote()}</p></div>`;
   })()}
-  ${sess ? `<section class="resume" aria-label="${sessFin ? "還沒看結果的練習" : "未完成的練習"}">
-    <p>${sessFin ? `上次的練習已經做完，答對 ${sessCnt.filter(n => isRight(n, sess.answers[n])).length} / ${sessCnt.length} 題，還沒看這回的結果。作答紀錄都已經存好了。` : sess.exam ? `上次的模擬考還沒交卷，已作答 ${sess.ids.filter(x => examDone(sess, x)).length} / ${sess.ids.length} 題。` : `上次的練習做到第 ${sess.i + 1} / ${sess.ids.length} 題。`}</p>
+  ${replaceAsk && sess && !sessFin ? replaceAskHTML(sess) : sess ? `<section class="resume" aria-label="${sessFin ? "還沒看結果的練習" : "未完成的練習"}">
+    <p>${sessFin ? `上次的練習已經做完，答對 ${sessCnt.filter(n => isRight(n, sess.answers[n])).length} / ${sessCnt.length} 題，還沒看這回的結果。作答紀錄都已經存好了。` : sess.exam ? `上次的模擬考還沒交卷，已作答 ${sess.ids.filter(x => examDone(sess, x)).length} / ${sess.ids.length} 題。` : `上次的練習做到第 ${sess.i + 1} / ${sess.ids.length} 題。`}${qvPendingText(sess)}</p>
     <div class="row">${sessFin ? `<button class="btn primary" data-act="resume-summary">看這回結果</button><button class="btn ghost" data-act="discard">關閉</button>` : `<button class="btn primary" data-act="resume">繼續練習</button><button class="btn ghost" data-act="discard">放棄這回</button>`}</div>
   </section>` : ""}${fullHTML}
   <section aria-labelledby="map-title">
@@ -5320,7 +5597,7 @@ function renderHome(){
     <button class="btn primary big go" data-act="start" ${n ? "" : "disabled"}>${isGroups ? `開始練習（${gcount === 0 ? "全部" : "隨機"} ${n} 組）` : exam ? `開始模擬考（${nApprox ? "約 " : ""}${n} 題）` : `開始練習（${nApprox ? "約 " : ""}${n} 題）`}</button>
   </section>
   <footer class="foot">
-    <p class="sync" id="sync">${SYNC_TEXT[remote.mode]}</p>
+    <p class="sync" id="sync">${syncHTML()}</p>
     <div class="foot-act">
       <button class="btn text" data-act="bk-toggle" aria-expanded="${bk.open}">${bk.open ? "收起備份作答紀錄" : "備份作答紀錄"}</button>
       <button class="btn text danger" data-act="reset">${resetArmed ? "再按一次確認清除" : "清除所有進度"}</button>
@@ -5517,7 +5794,7 @@ function renderQuiz(){
   <div class="pbar" aria-hidden="true"><span style="width:${pct}%"></span></div>
   ${gtag}${casePanelHTML(n)}
   <div class="qhead"><h2 id="qh" tabindex="-1">${abbr ? "縮寫題" : headLabel(n)}</h2><span class="src${isUserExtra(n) ? " src-extra" : ""}">${srcName(n)}</span>${drag ? `<span class="src">${q.type === "order" ? "拖拉排序" : "拖拉配對"}</span>` : ""}${idd ? `<span class="src">拖拉題・看圖自評</span>` : ""}${cq ? `<span class="src">拖拉題</span>` : ""}${q.from ? `<span class="src">變化自${esc(qLabel(q.from))}</span>` : ""}${mq ? `<span class="src">複選</span>` : ""}${fill ? `<span class="src">填空</span>` : ""}${boxesHTML(n, answered && !excluded && canExclude(n))}${pill}<button class="markbtn" id="markbtn" data-act="mark" aria-pressed="${isMarked(n)}"><svg viewBox="0 0 14 16" aria-hidden="true"><path d="M2 1.5h10v13l-5-3.6-5 3.6z"/></svg>${isMarked(n) ? "已標記" : "標記這題"}</button></div>
-  ${idd ? ddBodyHTML(s, n, q, answered) : cq ? clsBodyHTML(s, n, q, answered) : drag ? dragBodyHTML(s, n, q, answered) : abbr ? `<p class="abbr-prompt">寫出這個縮寫的英文全名</p>
+  ${qvNoteHTML(s, n)}${idd ? ddBodyHTML(s, n, q, answered) : cq ? clsBodyHTML(s, n, q, answered) : drag ? dragBodyHTML(s, n, q, answered) : abbr ? `<p class="abbr-prompt">寫出這個縮寫的英文全名</p>
   <p class="abbr" lang="en">${esc(q.q)}</p>
   <p class="abbr-cat">類別：${esc(q.cat || "自訂")}</p>
   ${answered ? "" : `<div class="abbr-form">
@@ -5607,14 +5884,15 @@ function render(scrollTop){
   let bkSel = null;
   if (bkp){ bk.paste = bkp.value; if (document.activeElement === bkp) bkSel = [bkp.selectionStart, bkp.selectionEnd]; }
   if ((view === "quiz" || view === "summary") && !state.session) view = "home";
+  if (replaceAsk && (view !== "home" || !sessBusy(state.session))) replaceAsk = null;   // 那一回已經結束、或離開主頁時，這個詢問就作廢
   if (view === "edit" && !form) view = "extras";
   syncTypeFilter();
   syncChFilter();
   syncCaseFilter();
   /* 同一個情境題組連續作答時，沿用原本的情境內容區塊（同一個 DOM 節點）：圖片不重新載入、不閃動，區塊裡捲到哪裡也不變。 */
   const caseBody0 = document.getElementById("case-body"), caseScroll0 = caseBody0 ? caseBody0.scrollTop : 0;
-  $app.innerHTML = view === "quiz" ? renderQuiz() : view === "summary" ? renderSummary()
-    : view === "extras" ? renderExtras() : view === "edit" ? renderEdit() : view === "print" && printCfg ? renderPrint() : view === "browse" && browse ? renderBrowse() : renderHome();
+  $app.innerHTML = saveWarnHTML() + (view === "quiz" ? renderQuiz() : view === "summary" ? renderSummary()
+    : view === "extras" ? renderExtras() : view === "edit" ? renderEdit() : view === "print" && printCfg ? renderPrint() : view === "browse" && browse ? renderBrowse() : renderHome());
   if (caseBody0){ const nb = document.getElementById("case-body"); if (nb && nb.dataset.case === caseBody0.dataset.case){ nb.replaceWith(caseBody0); caseBody0.scrollTop = caseScroll0; } }
   if (bkSel){ const el = document.getElementById("bk-paste"); if (el){ el.focus({preventScroll: true}); try { el.setSelectionRange(bkSel[0], bkSel[1]); } catch(e){} } }
   if (scrollTop){
@@ -5852,6 +6130,22 @@ $app.addEventListener("click", e => {
     return;
   }
   if (act === "bk-dl"){ bkDownload(); return; }
+  /* 寫不進瀏覽器時的提醒（saveWarnHTML）：重試儲存，或回主頁打開備份區匯出。 */
+  if (act === "save-retry"){
+    const ok = saveLocal(), aiOk = !store.ai || saveAiLocal();
+    render();
+    if (ok && aiOk){ const el = document.getElementById("sync-local") || document.getElementById("qh"); if (el) el.focus({preventScroll: true}); }
+    else { const w = document.querySelector('[data-act="save-retry"]'); if (w) w.focus(); }
+    return;
+  }
+  if (act === "save-export"){
+    if (view === "quiz") timerStop();
+    view = "home"; bk.open = true; bk.msg = null;
+    render(true);
+    const sec = document.getElementById("backup"); if (sec && sec.scrollIntoView) sec.scrollIntoView({block: "start"});
+    bkFocus("bk-h");
+    return;
+  }
   if (act === "ver-check"){ verCheck(); return; }
   if (act === "bk-copy"){ bkCopy(); return; }
   if (act === "bk-read"){ const ta = document.getElementById("bk-paste"); bkLoad(ta ? ta.value : bk.paste, ""); return; }
@@ -5935,7 +6229,9 @@ $app.addEventListener("click", e => {
     const asExam = !!pref("examMode") && scope !== "pairs";
     const list = picked;
     if (list.length) startSession(list, scope, asExam ? {exam: true} : undefined);
-  } else if (act === "resume"){ view = "quiz"; render(true); timerStart(); }
+  } else if (act === "resume" || act === "replace-keep"){ replaceAsk = null; view = "quiz"; render(true); timerStart(); }
+  else if (act === "replace-cancel"){ replaceAsk = null; render(); const r = document.querySelector('[data-act="resume"]'); if (r) r.focus(); }
+  else if (act === "replace-go"){ const r = replaceAsk; replaceAsk = null; if (r) r.run(); else render(); }
   else if (act === "resume-summary"){ if (state.session){ timerStop(); state.session.done = true; commit(); view = "summary"; render(true); } }
   else if (act === "discard"){ state.session = null; commit(); render(); }
   else if (act === "quit"){ timerStop(); if (sessOver(state.session)) state.session = null; commit(); view = "home"; render(true); }
