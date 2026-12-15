@@ -1,0 +1,21 @@
+{
+  "config": {
+    "id": "qa-mock-kinds",
+    "title": "QA 練習簿 kinds-v2",
+    "passLine": 80
+  },
+  "questions": [
+    {"n": 1, "q": "K1 options reordered later", "o": ["gamma", "alpha", "beta"], "a": 1, "e": "because"},
+    {"n": 2, "q": "K2 explanation changed later", "o": ["alpha", "beta"], "a": 0, "e": "new explanation"},
+    {"n": 3, "q": "K3 answer key changed later", "o": ["alpha", "beta"], "a": 1, "e": "because"},
+    {"n": 4, "q": "K4 option text changed later", "o": ["alpha", "beta", "perhaps"], "a": 0, "e": "because"},
+    {"n": 5, "type": "multi", "q": "K5 type changed later", "o": ["alpha", "beta", "gamma"], "a": [0], "e": "because"},
+    {"n": 6, "type": "multi", "q": "K6 multi options reordered later", "o": ["white", "blue", "red", "green"], "a": [2, 1], "e": "because"},
+    {"n": 7, "type": "order", "q": "K7 order items reordered later", "items": ["two", "one", "three", "four"], "e": "because"},
+    {"n": 8, "type": "match", "q": "K8 match pairs reordered later", "pairs": [["L3", "R3"], ["L1", "R1"], ["L2", "R2"]], "e": "because"},
+    {"n": 9, "type": "cls", "q": "K9 cls items reordered later", "items": ["pine", "cat", "oak", "dog"],
+     "groups": [{"t": "animal", "s": [{"a": 1}, {"a": 3}]}, {"t": "tree", "s": [{"a": 2}, {"a": 0}]}], "e": "because"},
+    {"n": 10, "type": "fill", "q": "K10 fill unchanged", "ans": "answer", "e": "because"},
+    {"n": 11, "q": "K11 withdrawn later", "o": ["alpha", "beta"], "a": 0, "e": "because", "void": true, "voidNote": "withdrawn for the test"}
+  ]
+}

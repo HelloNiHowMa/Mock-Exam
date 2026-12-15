@@ -47,6 +47,29 @@ def s(x):
     return isinstance(x, str) and x.strip() != ""
 
 
+def is_int(v):
+    """整數，不含 true、false。Python 的 bool 是 int 的子類別（True == 1），頁面引擎的 Number.isInteger(true) 是 false，
+    所以照位置或題號用的數字都要用這個判斷，不然 build.py 會放過頁面丟掉的題目。"""
+    return isinstance(v, int) and not isinstance(v, bool)
+
+
+def kind_of(v):
+    """錯誤訊息裡說明這個值是什麼。"""
+    if isinstance(v, bool):
+        return "true" if v else "false"
+    if v is None:
+        return "null（空值）"
+    if isinstance(v, list):
+        return "陣列"
+    if isinstance(v, dict):
+        return "物件"
+    if isinstance(v, float):
+        return f"小數 {v}，不是整數"
+    if isinstance(v, str):
+        return f"文字「{v}」（不要加引號）"
+    return type(v).__name__
+
+
 def dup(arr):
     seen = set()
     for v in arr:
@@ -224,6 +247,10 @@ def validate_sets(bank, errors):
 
 def validate_config(cfg, errors):
     """config 裡卷別、整套模擬考和成績頁的選用設定。頁面遇到格式不對時只提醒、改用預設值，這裡當成錯誤。"""
+    # 及格線、每題秒數：要是範圍內的整數；沒寫才用預設值（80、60）。頁面遇到超界、小數或文字時提醒並改用預設或四捨五入。
+    for k, lo, hi, what, eg in (("passLine", 1, 100, "及格線，%", 80), ("pace", 10, 600, "模擬考倒計時每題秒數", 60)):
+        if k in cfg and not (is_int(cfg[k]) and lo <= cfg[k] <= hi):
+            errors.append(f"config.{k}（{what}）要是 {lo} 到 {hi} 的整數（不加引號），例如 {eg}；目前是 {json.dumps(cfg[k], ensure_ascii=False)}。")
     sl = cfg.get("setLabels")
     if sl is not None:
         if not isinstance(sl, dict):
@@ -392,7 +419,7 @@ def validate(bank, image_keys):
         if t not in TYPES:
             bad(f"type「{t}」不認得，只能是 {'、'.join(TYPES)}（縮寫題放在 abbr）。"); continue
         n = q.get("n")
-        if not isinstance(n, int) or isinstance(n, bool) or not 1 <= n <= 9998 or n == 1000:
+        if not is_int(n) or not 1 <= n <= 9998 or n == 1000:
             bad("n 要是 1 到 999（題庫）或 1001 到 9998（頁面內建的補充題）的整數。"); continue
         if n in seen:
             bad("n 重複了。"); continue
@@ -457,11 +484,11 @@ def validate(bank, image_keys):
                     notes.append(f"{where}：oe 每一格都是空的，不會顯示逐選項解析。")
             a = q.get("a")
             if t == "mcq":
-                if not isinstance(a, int) or isinstance(a, bool) or not 0 <= a < len(o):
+                if not is_int(a) or not 0 <= a < len(o):
                     bad(f"單選題的答案 a 要是 0 到 {len(o) - 1} 的整數（0 代表第一個選項）。"); continue
             else:
-                if not (isinstance(a, list) and a and all(isinstance(i, int) and 0 <= i < len(o) for i in a)):
-                    bad(f"複選題的答案 a 要是陣列，例如 [0, 2]，數字介於 0 到 {len(o) - 1}。"); continue
+                if not (isinstance(a, list) and a and all(is_int(i) and 0 <= i < len(o) for i in a)):
+                    bad(f"複選題的答案 a 要是陣列，例如 [0, 2]，數字介於 0 到 {len(o) - 1}（true、false 不算數字）。"); continue
                 if len(set(a)) != len(a):
                     bad("答案 a 裡有重複的數字。"); continue
         elif t == "cls":
@@ -479,8 +506,8 @@ def validate(bank, image_keys):
                 if not (isinstance(g, dict) and isinstance(g.get("t", ""), str) and isinstance(g.get("s"), list) and g["s"]):
                     bad(f'groups 第 {gi} 組要有標題 t 和至少一格 s，例如 {{"t": "控制面", "s": [{{"a": 0}}]}}。'); ok = False; break
                 for sl in g["s"]:
-                    if not (isinstance(sl, dict) and isinstance(sl.get("a"), int) and 0 <= sl["a"] < len(items)):
-                        bad(f"groups 第 {gi} 組有一格的 a 不是 0 到 {len(items) - 1} 的整數。"); ok = False; break
+                    if not (isinstance(sl, dict) and is_int(sl.get("a")) and 0 <= sl["a"] < len(items)):
+                        bad(f"groups 第 {gi} 組有一格的 a 不是 0 到 {len(items) - 1} 的整數（true、false 不算數字）。"); ok = False; break
                     if "l" in sl and not isinstance(sl["l"], str):
                         bad(f"groups 第 {gi} 組有一格的標籤 l 不是文字。"); ok = False; break
                     if sl["a"] in used:
@@ -559,13 +586,22 @@ def validate(bank, image_keys):
     for i, g in enumerate(gs, 1):
         if not (isinstance(g, dict) and s(g.get("name")) and isinstance(g.get("qs"), list)):
             errors.append(f"易混淆組第 {i} 組：要有名稱 name 和題號陣列 qs。"); continue
-        miss = [x for x in g["qs"] if x not in vn]
-        if miss:
-            errors.append(f"易混淆組第 {i} 組（{g['name']}）：題號 {'、'.join(map(str, miss))} 不存在或有錯。")
-        if len([x for x in g["qs"] if x in vn]) < 2:
-            errors.append(f"易混淆組第 {i} 組（{g['name']}）：至少要有兩題有效的題目。")
-        elif len([x for x in g["qs"] if x in vn and x not in void_n]) < 2:
-            notes.append(f"易混淆組第 {i} 組（{g['name']}）：扣掉不可作答的題目後不到兩題，這一組不會出現在練習裡。")
+        where = f"易混淆組第 {i} 組（{g['name'].strip()}）"
+        # 逐項檢查型別再比對題號：陣列、物件不能放進 set（原本會印出 TypeError），true 也不能當成第 1 題。
+        ok_ns, seen_g = [], set()
+        for j, x in enumerate(g["qs"], 1):
+            if not is_int(x):
+                errors.append(f"{where}：qs 第 {j} 個是{kind_of(x)}，不是題號；qs 要寫題目的 n，例如 [12, 15]。"); continue
+            if x in seen_g:
+                errors.append(f"{where}：題號 {x} 重複了。"); continue
+            seen_g.add(x)
+            if x not in vn:
+                errors.append(f"{where}：題號 {x} 不存在或有錯。"); continue
+            ok_ns.append(x)
+        if len(ok_ns) < 2:
+            errors.append(f"{where}：至少要有兩題有效的題目。")
+        elif len([x for x in ok_ns if x not in void_n]) < 2:
+            notes.append(f"{where}：扣掉不可作答的題目後不到兩題，這一組不會出現在練習裡。")
     case_of = validate_cases(bank, valid, valid_ab, image_keys, errors, notes, {k: name for k, name, _ in chapters})
     notes.extend(fill_notes(valid, case_of, cfg.get("fillCmp") if cfg.get("fillCmp") in FILL_CMP else "nocase"))
     if void_n or void_ab:
@@ -822,10 +858,42 @@ def quality(qs, case_of=None, multi_count=False):
     return out
 
 
+def read_text(path, what):
+    """讀文字檔。找不到、是資料夾、不是 UTF-8 時給一句看得懂的話，不丟 traceback。
+    用 utf-8-sig：Windows 記事本存的 UTF-8 檔開頭有 BOM，JSON 解析會把它當成錯誤。"""
+    p = Path(path)
+    if not p.exists():
+        sys.exit(f"找不到{what}：{path}")
+    if p.is_dir():
+        sys.exit(f"{what}要是一個檔案，{path} 是資料夾。")
+    try:
+        return p.read_text(encoding="utf-8-sig")
+    except UnicodeDecodeError:
+        sys.exit(f"{what} {path} 不是 UTF-8 編碼。請用 UTF-8 重新存檔（記事本：另存新檔，編碼選 UTF-8）。")
+    except OSError as e:
+        sys.exit(f"讀不到{what} {path}：{e.strerror or e}")
+
+
+def read_json(path, what):
+    text = read_text(path, what)
+    try:
+        return json.loads(text)
+    except json.JSONDecodeError as e:
+        sys.exit(f"{what}不是合法的 JSON：第 {e.lineno} 行第 {e.colno} 字，{e.msg}")
+
+
+def as_list(bank, key):
+    """題庫裡某個陣列欄位；不是陣列時當成空的（格式錯誤由 validate 回報）。"""
+    v = bank.get(key)
+    return v if isinstance(v, list) else []
+
+
 def load_images(folder, wanted):
     imgs, notes = {}, []
     if not folder:
         return imgs, notes
+    if not Path(folder).is_dir():
+        sys.exit(f"找不到圖片資料夾：{folder}")
     try:
         from PIL import Image
     except Exception:
@@ -922,7 +990,7 @@ def _decode_after(t, marker):
 
 def extract(html_path, dump_dir):
     """從練習簿 HTML 取出題庫。新版讀資料區塊；舊版（題目寫在程式裡）盡量轉成新格式並沿用作答紀錄的 key。"""
-    t = Path(html_path).read_text(encoding="utf-8")
+    t = read_text(html_path, "練習簿")
     out = Path(dump_dir)
     out.mkdir(parents=True, exist_ok=True)
     m = re.search(r'<script type="application/json" id="bank">\n(.*?)\n</script>', t, re.S)
@@ -954,11 +1022,13 @@ def extract(html_path, dump_dir):
         abbr = [{"cat": r[0], "abbr": r[1], "full": r[2], "alts": r[3], "e": r[4]} if isinstance(r, list) else r for r in abbr_raw]
         bank = {"config": config, "questions": q, "abbr": abbr, "groups": groups}
         kind = "舊版"
+    if not isinstance(bank, dict):
+        sys.exit("這份練習簿的題庫資料區塊不是 { } 物件，取不出題庫。")
     (out / "bank.json").write_text(json.dumps(bank, ensure_ascii=False, indent=2), encoding="utf-8")
     (out / "images.json").write_text(json.dumps(imgs, ensure_ascii=False), encoding="utf-8")
     nc = len(bank["cases"]) if isinstance(bank.get("cases"), list) else 0
     ns = len(bank["sets"]) if isinstance(bank.get("sets"), list) else 0
-    print(f"已從{kind}練習簿取出 {len(bank.get('questions', []))} 題、縮寫 {len(bank.get('abbr', []))} 個{f'、情境題組 {nc} 組' if nc else ''}{f'、卷別 {ns} 卷' if ns else ''}、圖片 {len(imgs)} 張到 {out}/")
+    print(f"已從{kind}練習簿取出 {len(as_list(bank, 'questions'))} 題、縮寫 {len(as_list(bank, 'abbr'))} 個{f'、情境題組 {nc} 組' if nc else ''}{f'、卷別 {ns} 卷' if ns else ''}、圖片 {len(imgs)} 張到 {out}/")
     if kind == "舊版":
         print("提醒：config 是從舊程式推測的，請檢查 title、subtitle、aiRole 等欄位；storageKeys 沿用舊的作答紀錄，不要刪。")
     for line in fig_report(t, bank):
@@ -1023,20 +1093,22 @@ def main():
     if not args.bank:
         sys.exit("要指定 --bank 題庫檔（或用 --extract 取出現有練習簿的題庫）。")
 
-    try:
-        bank = json.loads(Path(args.bank).read_text(encoding="utf-8"))
-    except json.JSONDecodeError as e:
-        sys.exit(f"題庫不是合法的 JSON：第 {e.lineno} 行第 {e.colno} 字，{e.msg}")
+    bank = read_json(args.bank, "題庫")
+    if not isinstance(bank, dict):
+        # 最外層不是物件時沒有東西可以檢查，--force 也產生不了能用的練習簿
+        sys.exit("錯誤：題庫最外層要是一個 { } 物件，裡面放 config、questions、abbr、groups。")
     # 題目附圖 img、解析附圖 eimg、選項圖片 oimg、題幹區塊 blk 裡的 img 區塊、情境題組的附圖 img 用到的代號；只有這些圖會放進練習簿
-    wanted = {k for q in bank.get("questions", []) if isinstance(q, dict) for f in ("img", "eimg", "oimg")
+    wanted = {k for q in as_list(bank, "questions") if isinstance(q, dict) for f in ("img", "eimg", "oimg")
               for k in (q.get(f) if isinstance(q.get(f), list) else []) if isinstance(k, str)}
-    wanted |= {b["img"] for q in bank.get("questions", []) if isinstance(q, dict) for b in (q.get("blk") if isinstance(q.get("blk"), list) else [])
+    wanted |= {b["img"] for q in as_list(bank, "questions") if isinstance(q, dict) for b in (q.get("blk") if isinstance(q.get("blk"), list) else [])
                if isinstance(b, dict) and b.get("t") == "img" and isinstance(b.get("img"), str)}
     wanted |= {k for c in (bank.get("cases") if isinstance(bank.get("cases"), list) else []) if isinstance(c, dict)
                for k in (c.get("img") if isinstance(c.get("img"), list) else []) if isinstance(k, str)}
     imgs, img_notes = load_images(args.images, wanted)
     if args.images_json:
-        extra = json.loads(Path(args.images_json).read_text(encoding="utf-8"))
+        extra = read_json(args.images_json, "圖片對照表（--images-json）")
+        if not isinstance(extra, dict):
+            sys.exit('圖片對照表（--images-json）要是一個 { } 物件：{"圖片代號": "data:image/…" 或路徑}。')
         unused = [k for k in extra if k not in wanted]
         if unused:
             img_notes.append(f"images.json 有 {len(unused)} 張圖沒有被題目用到，沒有放進練習簿。")
@@ -1044,9 +1116,9 @@ def main():
     errors, notes, nvoid = validate(bank, set(imgs))
     notes = img_notes + notes + oimg_width_notes(bank, imgs)
 
-    qs = [q for q in bank.get("questions", []) if isinstance(q, dict)]
-    mix = Counter(q.get("type", "mcq") for q in qs)
-    print("題型：" + "、".join(f"{TYPE_ZH.get(k, k)} {v}" for k, v in mix.items()) + f"、縮寫 {len(bank.get('abbr', []))}、易混淆組 {len(bank.get('groups', []))}"
+    qs = [q for q in as_list(bank, "questions") if isinstance(q, dict)]
+    mix = Counter(q.get("type") if isinstance(q.get("type"), str) else "mcq" for q in qs)
+    print("題型：" + "、".join(f"{TYPE_ZH.get(k, k)} {v}" for k, v in mix.items()) + f"、縮寫 {len(as_list(bank, 'abbr'))}、易混淆組 {len(as_list(bank, 'groups'))}"
           + (f"、情境題組 {len(bank['cases'])}" if isinstance(bank.get("cases"), list) and bank["cases"] else "")
           + (f"、章節 {len(bank['chapters'])}" if isinstance(bank.get("chapters"), list) and bank["chapters"] else "")
           + (f"、卷別 {len(bank['sets'])}" if isinstance(bank.get("sets"), list) and bank["sets"] else "")
@@ -1064,10 +1136,12 @@ def main():
     if errors and not args.force:
         sys.exit(f"有 {len(errors)} 個錯誤，沒有產生檔案。修正後再執行，或加 --force。")
 
-    tpl = Path(args.template).read_text(encoding="utf-8")
+    tpl = read_text(args.template, "範本")
     tpl = embed(tpl, "bank", bank)
     tpl = embed(tpl, "bank-images", imgs)
-    title = bank.get("config", {}).get("title") or "模擬考練習簿"
+    cfg = bank.get("config")
+    title = (cfg.get("title") if isinstance(cfg, dict) else None)
+    title = title if isinstance(title, str) and title.strip() else "模擬考練習簿"
     tpl = re.sub(r"<title>.*?</title>", lambda m: "<title>" + title.replace("&", "&amp;").replace("<", "&lt;") + "</title>", tpl, count=1)
     out = Path(args.out)
     out.parent.mkdir(parents=True, exist_ok=True)

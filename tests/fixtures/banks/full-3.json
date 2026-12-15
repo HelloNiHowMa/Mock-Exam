@@ -1,0 +1,51 @@
+{
+  "config": {
+    "id": "qa-mock-full-3",
+    "title": "QA 練習簿 full-3",
+    "passLine": 80
+  },
+  "questions": [
+    {
+      "n": 1,
+      "q": "Q1",
+      "o": [
+        "yes",
+        "no"
+      ],
+      "a": 0,
+      "e": "because",
+      "set": "A",
+      "no": 3
+    },
+    {
+      "n": 2,
+      "q": "Q2",
+      "o": [
+        "yes",
+        "no"
+      ],
+      "a": 0,
+      "e": "because",
+      "set": "A",
+      "no": 2
+    },
+    {
+      "n": 3,
+      "q": "Q3",
+      "o": [
+        "yes",
+        "no"
+      ],
+      "a": 0,
+      "e": "because",
+      "set": "A",
+      "no": 1
+    }
+  ],
+  "sets": [
+    {
+      "id": "A",
+      "name": "A 卷"
+    }
+  ]
+}
