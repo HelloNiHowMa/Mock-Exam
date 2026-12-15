@@ -11,7 +11,12 @@
   2. id="bank-images"：題目用到的圖片，{"圖片代號": "data:image/...;base64,..." 或 "images/檔名.png"}。
   兩個區塊裡都不能出現 </script 這幾個字。
   下面的程式（引擎）不要改，之後有更新時才能直接換新版。
-  引擎版本：2026-12-15b（統一成績和複習規則，規則經維護者確認。題庫格式沒有變；作答紀錄的格式向下相容。
+  引擎版本：2026-12-15c（題庫的設定值和易混淆組，頁面和 build.py 的判斷對齊。題庫格式的規格寫清楚，作答紀錄沒有變。
+  1. config.passLine、config.pace 的規格是範圍內的整數（1 到 100、10 到 600），沒寫才用預設值 80、60（loadBank 的 intCfg）。
+  題庫寫錯時照舊盡量採用（寫成文字的數字換成數字，範圍內的小數四捨五入），否則改用預設值；兩種都在頁面上方的「題庫有…個提醒」列出。
+  以前沒有任何提醒，0.4 會四捨五入成 0（人人及格）、true 會當成 1，現在都改用預設值。build.py 直接當成錯誤。
+  2. 易混淆組的 qs 同一題寫兩次只算一次並提醒（以前會算兩次，一組只有一題也能出現）；不是題號的項目提醒時寫出原本的值。）
+  上一版 2026-12-15b：統一成績和複習規則，規則經維護者確認。題庫格式沒有變；作答紀錄的格式向下相容。
   1. 及格判斷：一律照答對比例判斷、不四捨五入（passOf：答對題數至少 needCount 題），一般模擬考、整套模擬考和主頁的「上次」一致；
   以前一般模擬考用四捨五入後的百分比判斷，35/44 會顯示 80% 及格，整套模擬考同樣答法卻不及格。分數顯示到小數兩位（pctText，例如 79.55%）。
   config.passCount 只決定成績頁要不要寫「這回要答對 N 題」（整套模擬考一律寫），不再改變判斷方式。
@@ -20,7 +25,7 @@
   清單裡排除或改判的題目標出來，不再從清單消失。
   3. 沒作答：照舊算 0 分、不記成答錯（不進錯題複習，仍算還沒做過）；成績頁分開寫答錯幾題、沒作答幾題，並說明錯題複習不含沒作答的題目；
   主頁選「錯題複習」時說明範圍。）
-  上一版 2026-12-15：修正答題、倒數和檢討流程的四個問題。題庫格式和作答紀錄的格式都沒有變。
+  更早 2026-12-15：修正答題、倒數和檢討流程的四個問題。題庫格式和作答紀錄的格式都沒有變。
   1. 時間到：模擬考照交卷前的選擇（picks，用 examDone）算還有幾題沒作答，練習照作答紀錄算；時間到直接交卷後，
   逐題檢討不再出現時間到的畫面，前後題和鍵盤可用，不會再要求交卷或多記一次（timerHalted 在交卷或做完後不算停住）。
   交卷後的檢討也不再出現「暫停」。交卷前仍可選「繼續作答，計算超時」。
@@ -1558,9 +1563,19 @@ function loadBank(){
   if (!config.aiRole) config.aiRole = "這門課的內訓講師";
   if (!config.aiBasis) config.aiBasis = "依教材與業界標準的正確定義說明";
   if (!config.abbrScope) config.abbrScope = "這門課";
-  const pl = Number(config.passLine), pc = Number(config.pace);
-  config.passLine = pl > 0 && pl <= 100 ? Math.round(pl) : 80;
-  config.pace = pc >= 10 && pc <= 600 ? Math.round(pc) : 60;
+  /* 及格線和每題秒數（引擎版本 2026-12-15c 起）：規格是範圍內的整數（1 到 100、10 到 600），沒寫才用預設值 80、60。
+     題庫寫錯時照舊盡量採用（寫成文字的數字換成數字、範圍內的小數四捨五入），否則改用預設值；兩種都在頁面上方提醒。
+     build.py 會直接當成錯誤。以前 0.4 會四捨五入成 0、true 會當成 1，現在都改用預設值。 */
+  const intCfg = (k, lo, hi, def, what) => {
+    const raw = isObj(bank.config) ? bank.config[k] : undefined;
+    if (raw === undefined) return def;
+    const v = typeof raw === "number" || (typeof raw === "string" && raw.trim() !== "") ? Math.round(Number(raw)) : NaN;
+    const use = v >= lo && v <= hi ? v : def;
+    if (!(Number.isInteger(raw) && raw >= lo && raw <= hi)) notes.push(`config.${k}（${what}）要是 ${lo} 到 ${hi} 的整數（不加引號），目前是 ${JSON.stringify(raw)}，這次用 ${use}。`);
+    return use;
+  };
+  config.passLine = intCfg("passLine", 1, 100, 80, "及格線，%");
+  config.pace = intCfg("pace", 10, 600, 60, "模擬考倒計時每題秒數");
   config.printTitle = config.title.replace(/\s*(練習簿|模擬考)\s*$/, "").trim() || config.title;
   config.fileStem = config.printTitle.replace(/[\\/:*?"<>|（）()]/g, "").trim().replace(/\s+/g, "-") || "workbook";
   const sk = {local: config.id + "-progress-v1", remote: config.id + "-progress", inbox: config.id + "-inbox", aiLocal: config.id + "-ai-v1", aiRemote: config.id + "-ai"};
@@ -1785,9 +1800,12 @@ function loadBank(){
   (Array.isArray(bank.groups) ? bank.groups : (bank.groups === undefined ? [] : (errors.push("groups 要是陣列。"), []))).forEach((g, idx) => {
     const where = `易混淆組第 ${idx + 1} 組${isObj(g) && str(g.name) ? `（${g.name}）` : ""}`;
     if (!isObj(g) || !str(g.name) || !Array.isArray(g.qs)) return errors.push(`${where}：要有名稱 name 和題號陣列 qs。`);
+    /* 逐項看（D2）：不是題號或對不到題目的略過；同一題寫兩次只算一次。build.py 一律當成錯誤。 */
     const miss = g.qs.filter(n => !qset.has(n));
-    if (miss.length) notes.push(`${where}：題號 ${miss.join("、")} 不存在或格式有錯，已略過。`);
-    const qs = g.qs.filter(n => qset.has(n));
+    if (miss.length) notes.push(`${where}：題號 ${miss.map(n => typeof n === "number" ? n : JSON.stringify(n)).join("、")} 不存在或格式有錯，已略過。`);
+    const qs = [], dupN = [];
+    g.qs.forEach(n => { if (!qset.has(n)) return; if (qs.includes(n)){ if (!dupN.includes(n)) dupN.push(n); return; } qs.push(n); });
+    if (dupN.length) notes.push(`${where}：題號 ${dupN.join("、")} 重複了，只算一次。`);
     if (qs.length < 2) return errors.push(`${where}：至少要有兩題有效的題目。`);
     groups.push({name: g.name.trim(), qs, key: typeof g.key === "string" ? g.key : ""});
   });
@@ -2549,7 +2567,7 @@ function startFull(k){
 }
 const KEY = SK.local;
 /* 和最上方說明的「引擎版本」一致，寫進匯出的備份檔。scripts/package_skill.py 會檢查兩邊有沒有對上。 */
-const ENGINE_VERSION = "2026-12-15b";
+const ENGINE_VERSION = "2026-12-15c";
 /* 主頁最下方的「檢查新版」：按下才連 GitHub，讀 main 分支 repo 根目錄的 VERSION（還沒有時改讀範本最上方的引擎版本）。
    連不到（離線、逾時，或 Claude artifact 不能連外）就給連結讓使用者自己看。引擎版本是日期加一個可有可無的小寫字母，直接比字串排先後。 */
 const ENGINE_REPO = "https://github.com/HelloNiHowMa/Mock-Exam";

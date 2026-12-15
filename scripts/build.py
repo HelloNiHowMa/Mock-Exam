@@ -47,6 +47,29 @@ def s(x):
     return isinstance(x, str) and x.strip() != ""
 
 
+def is_int(v):
+    """整數，不含 true、false。Python 的 bool 是 int 的子類別（True == 1），頁面引擎的 Number.isInteger(true) 是 false，
+    所以照位置或題號用的數字都要用這個判斷，不然 build.py 會放過頁面丟掉的題目。"""
+    return isinstance(v, int) and not isinstance(v, bool)
+
+
+def kind_of(v):
+    """錯誤訊息裡說明這個值是什麼。"""
+    if isinstance(v, bool):
+        return "true" if v else "false"
+    if v is None:
+        return "null（空值）"
+    if isinstance(v, list):
+        return "陣列"
+    if isinstance(v, dict):
+        return "物件"
+    if isinstance(v, float):
+        return f"小數 {v}，不是整數"
+    if isinstance(v, str):
+        return f"文字「{v}」（不要加引號）"
+    return type(v).__name__
+
+
 def dup(arr):
     seen = set()
     for v in arr:
@@ -224,6 +247,10 @@ def validate_sets(bank, errors):
 
 def validate_config(cfg, errors):
     """config 裡卷別、整套模擬考和成績頁的選用設定。頁面遇到格式不對時只提醒、改用預設值，這裡當成錯誤。"""
+    # 及格線、每題秒數：要是範圍內的整數；沒寫才用預設值（80、60）。頁面遇到超界、小數或文字時提醒並改用預設或四捨五入。
+    for k, lo, hi, what, eg in (("passLine", 1, 100, "及格線，%", 80), ("pace", 10, 600, "模擬考倒計時每題秒數", 60)):
+        if k in cfg and not (is_int(cfg[k]) and lo <= cfg[k] <= hi):
+            errors.append(f"config.{k}（{what}）要是 {lo} 到 {hi} 的整數（不加引號），例如 {eg}；目前是 {json.dumps(cfg[k], ensure_ascii=False)}。")
     sl = cfg.get("setLabels")
     if sl is not None:
         if not isinstance(sl, dict):
@@ -392,7 +419,7 @@ def validate(bank, image_keys):
         if t not in TYPES:
             bad(f"type「{t}」不認得，只能是 {'、'.join(TYPES)}（縮寫題放在 abbr）。"); continue
         n = q.get("n")
-        if not isinstance(n, int) or isinstance(n, bool) or not 1 <= n <= 9998 or n == 1000:
+        if not is_int(n) or not 1 <= n <= 9998 or n == 1000:
             bad("n 要是 1 到 999（題庫）或 1001 到 9998（頁面內建的補充題）的整數。"); continue
         if n in seen:
             bad("n 重複了。"); continue
@@ -457,11 +484,11 @@ def validate(bank, image_keys):
                     notes.append(f"{where}：oe 每一格都是空的，不會顯示逐選項解析。")
             a = q.get("a")
             if t == "mcq":
-                if not isinstance(a, int) or isinstance(a, bool) or not 0 <= a < len(o):
+                if not is_int(a) or not 0 <= a < len(o):
                     bad(f"單選題的答案 a 要是 0 到 {len(o) - 1} 的整數（0 代表第一個選項）。"); continue
             else:
-                if not (isinstance(a, list) and a and all(isinstance(i, int) and 0 <= i < len(o) for i in a)):
-                    bad(f"複選題的答案 a 要是陣列，例如 [0, 2]，數字介於 0 到 {len(o) - 1}。"); continue
+                if not (isinstance(a, list) and a and all(is_int(i) and 0 <= i < len(o) for i in a)):
+                    bad(f"複選題的答案 a 要是陣列，例如 [0, 2]，數字介於 0 到 {len(o) - 1}（true、false 不算數字）。"); continue
                 if len(set(a)) != len(a):
                     bad("答案 a 裡有重複的數字。"); continue
         elif t == "cls":
@@ -479,8 +506,8 @@ def validate(bank, image_keys):
                 if not (isinstance(g, dict) and isinstance(g.get("t", ""), str) and isinstance(g.get("s"), list) and g["s"]):
                     bad(f'groups 第 {gi} 組要有標題 t 和至少一格 s，例如 {{"t": "控制面", "s": [{{"a": 0}}]}}。'); ok = False; break
                 for sl in g["s"]:
-                    if not (isinstance(sl, dict) and isinstance(sl.get("a"), int) and 0 <= sl["a"] < len(items)):
-                        bad(f"groups 第 {gi} 組有一格的 a 不是 0 到 {len(items) - 1} 的整數。"); ok = False; break
+                    if not (isinstance(sl, dict) and is_int(sl.get("a")) and 0 <= sl["a"] < len(items)):
+                        bad(f"groups 第 {gi} 組有一格的 a 不是 0 到 {len(items) - 1} 的整數（true、false 不算數字）。"); ok = False; break
                     if "l" in sl and not isinstance(sl["l"], str):
                         bad(f"groups 第 {gi} 組有一格的標籤 l 不是文字。"); ok = False; break
                     if sl["a"] in used:
@@ -559,13 +586,22 @@ def validate(bank, image_keys):
     for i, g in enumerate(gs, 1):
         if not (isinstance(g, dict) and s(g.get("name")) and isinstance(g.get("qs"), list)):
             errors.append(f"易混淆組第 {i} 組：要有名稱 name 和題號陣列 qs。"); continue
-        miss = [x for x in g["qs"] if x not in vn]
-        if miss:
-            errors.append(f"易混淆組第 {i} 組（{g['name']}）：題號 {'、'.join(map(str, miss))} 不存在或有錯。")
-        if len([x for x in g["qs"] if x in vn]) < 2:
-            errors.append(f"易混淆組第 {i} 組（{g['name']}）：至少要有兩題有效的題目。")
-        elif len([x for x in g["qs"] if x in vn and x not in void_n]) < 2:
-            notes.append(f"易混淆組第 {i} 組（{g['name']}）：扣掉不可作答的題目後不到兩題，這一組不會出現在練習裡。")
+        where = f"易混淆組第 {i} 組（{g['name'].strip()}）"
+        # 逐項檢查型別再比對題號：陣列、物件不能放進 set（原本會印出 TypeError），true 也不能當成第 1 題。
+        ok_ns, seen_g = [], set()
+        for j, x in enumerate(g["qs"], 1):
+            if not is_int(x):
+                errors.append(f"{where}：qs 第 {j} 個是{kind_of(x)}，不是題號；qs 要寫題目的 n，例如 [12, 15]。"); continue
+            if x in seen_g:
+                errors.append(f"{where}：題號 {x} 重複了。"); continue
+            seen_g.add(x)
+            if x not in vn:
+                errors.append(f"{where}：題號 {x} 不存在或有錯。"); continue
+            ok_ns.append(x)
+        if len(ok_ns) < 2:
+            errors.append(f"{where}：至少要有兩題有效的題目。")
+        elif len([x for x in ok_ns if x not in void_n]) < 2:
+            notes.append(f"{where}：扣掉不可作答的題目後不到兩題，這一組不會出現在練習裡。")
     case_of = validate_cases(bank, valid, valid_ab, image_keys, errors, notes, {k: name for k, name, _ in chapters})
     notes.extend(fill_notes(valid, case_of, cfg.get("fillCmp") if cfg.get("fillCmp") in FILL_CMP else "nocase"))
     if void_n or void_ab:
