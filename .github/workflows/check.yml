@@ -1,0 +1,49 @@
+# 向 dev、main 開 PR，以及推送到這兩個分支時自動檢查。
+# 只讀 repo（permissions: contents: read），不推送、不發佈；測試只用 tests/fixtures 的合成題庫和假的帳號同步。
+name: 檢查
+
+on:
+  pull_request:
+    branches: [dev, main]
+  push:
+    branches: [dev, main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: 建置、題庫檢查和瀏覽器回歸測試
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: 安裝測試工具
+        run: |
+          python -m pip install -r tests/requirements.txt
+          python -m playwright install --with-deps chromium
+
+      - name: 範例題庫：檢查、建置、還原、打包
+        run: |
+          work_dir="$(mktemp -d)"
+          python3 scripts/build.py --bank assets/example-bank.json --images assets/example-images --check
+          python3 scripts/build.py --bank assets/example-bank.json --images assets/example-images --out "$work_dir/sample.html"
+          python3 scripts/build.py --extract "$work_dir/sample.html" --dump "$work_dir/roundtrip"
+          cmp assets/template.html "$work_dir/sample.html"
+          python3 -c "import json, sys; a = json.load(open('assets/example-bank.json', encoding='utf-8')); b = json.load(open(sys.argv[1], encoding='utf-8')); sys.exit(0 if a == b else '還原的題庫和 example-bank.json 不同')" "$work_dir/roundtrip/bank.json"
+          python3 scripts/package_skill.py --check
+
+      - name: 題庫檢查（build.py）
+        run: python3 -m pytest tests/test_build.py -q
+
+      - name: 瀏覽器回歸測試
+        run: python3 -m pytest tests/browser -q

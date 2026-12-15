@@ -154,7 +154,7 @@ cd Mock-Exam
 python3 scripts/build.py --bank my-workbook/bank.json --check
 ```
 
-- **錯誤**：格式不符，一定要修，否則不會產生檔案。
+- **錯誤**：格式不符，一定要修，否則不會產生檔案。`build.py` 比頁面嚴格：頁面讀到時會丟掉的題目、易混淆組，或改用預設值的設定，這裡一律當成錯誤（例如答案的位置寫成 `true`、及格線寫成 101）。
 - **提醒**：格式沒問題，但可能影響出題品質，例如正確答案老是放在同一個位置。逐條判斷要不要改。
 
 ### 4. 產生練習簿
@@ -440,6 +440,7 @@ repo 的根目錄就是 skill 的資料夾：`SKILL.md` 告訴 Claude 怎麼出�
 - 功能分支 → 開 PR 到 `dev`（預設分支）。
 - 要發佈時，開 `dev` → `main` 的 PR（標題慣例是「發佈到 main：……（引擎版本 ……）」）。合併到 `main` 之後，大家的「檢查新版」就會看到，下載連結也會拿到新的 skill。
 - 合併完的功能分支可以刪掉。
+- 向 `dev`、`main` 開 PR 和推送到這兩個分支時，GitHub Actions（`.github/workflows/check.yml`）會自動跑範例題庫的建置、還原和打包檢查、`tests/test_build.py` 和 `tests/browser` 的瀏覽器回歸測試，只讀 repo。PR 頁面的檢查沒過時先看是哪一步失敗；本機要跑同樣的測試見 [`tests/README.md`](tests/README.md)。
 
 ### 改版檢查清單
 
@@ -450,7 +451,7 @@ repo 的根目錄就是 skill 的資料夾：`SKILL.md` 告訴 Claude 怎麼出�
    python3 scripts/build.py --bank assets/example-bank.json --images assets/example-images --out assets/template.html
    ```
 
-3. 題庫格式有變：同時改 `build.py` 的檢查、`references/schema.md` 和 `PROMPT.md` 的格式段落。
+3. 題庫格式有變：同時改 `build.py` 的檢查、範本的 `loadBank`、`references/schema.md` 和 `PROMPT.md` 的格式段落；在 `tests/browser/test_d_parity.py` 補一個例子，確認 `build.py` 通過的題庫頁面也照樣採用。
 4. 作答紀錄或設定（prefs）有變：改 `references/progress-format.md`；設定存在 prefs 的新功能，要在 `known-issues.md` KI-001 補一筆。
 5. 更新這份 README 的「功能總覽」、`操作說明.md`，以及 `SKILL.md` 裡相關的步驟。
 6. 重新打包，把新的 `mock-exam-workbook.skill` 和改動放在同一個 commit：
@@ -478,6 +479,7 @@ repo 的根目錄就是 skill 的資料夾：`SKILL.md` 告訴 Claude 怎麼出�
 | `scripts/build.py` | 檢查題庫、產生練習簿、從現有練習簿取出題庫。 |
 | `scripts/check_update.py` | 比對範本和 GitHub `main` 的引擎版本；Claude skill 開工前會先執行。 |
 | `scripts/package_skill.py` | 把 repo 打包成 `mock-exam-workbook.skill`；`--check` 檢查 skill 檔有沒有跟上。 |
+| `tests/`、`.github/workflows/check.yml` | 題庫檢查和瀏覽器回歸測試，以及在 PR 上自動執行的設定。只給開發用，不會打包進 skill。 |
 | `references/schema.md` | 題庫格式的完整說明。 |
 | `references/writing-guide.md` | 出題指引：干擾選項、解析寫法、題型選擇。 |
 | `references/progress-format.md` | 作答紀錄備份檔（匯出的 JSON）的格式和匯入時的合併規則。 |
