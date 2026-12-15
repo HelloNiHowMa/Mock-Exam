@@ -43,7 +43,7 @@ def test_timeup_counts_exam_picks_and_review_is_not_blocked(ctx, workbook, answe
     click_act(page, "finish")
     expect(page.locator("h1")).to_contain_text("模擬考成績")
     if left:
-        expect(page.locator(".score")).to_contain_text(f"有 {left} 題沒作答")
+        expect(page.locator(".score")).to_contain_text(f"沒作答 {left} 題")   # C3 起分開寫答錯和沒作答
     attempts = total_attempts(stored(page, CID))
     assert attempts == answered, "交卷時只記一次"
 

@@ -26,7 +26,7 @@ def test_scale_604_resume_position_and_picks(ctx, workbook):
     click_act(page, "exam-submit")
     click_act(page, "exam-submit")
     expect(page.locator("h1")).to_contain_text("答對 2 / 604 題")
-    expect(page.locator(".score")).to_contain_text("有 602 題沒作答")
+    expect(page.locator(".score")).to_contain_text("答錯 0 題、沒作答 602 題")   # C3 起分開寫答錯和沒作答
 
 
 def test_example_bank_every_type_practice_giveup(ctx, workbook):

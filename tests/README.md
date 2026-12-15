@@ -23,8 +23,9 @@ python3 -m pytest tests/browser -q
 | `browser/test_a3_bank_update.py` | 題庫更新後續答：選項換順序照內容對回去（單選、複選、排序、配對、分類），改過的題目清掉暫答、提醒重答；舊版備份明確說明限制 |
 | `browser/test_a4_save_failure.py` | 寫不進 localStorage（空間不夠、瀏覽器不允許、匯入後、AI 解析）時畫面說清楚，可以重試、匯出；本機和帳號同步狀態分開 |
 | `browser/test_b_batch.py` | 時間到的未作答題數（0/3、1/3、3/3）、時間到交卷後的逐題檢討、計算超時；沒送出的輸入（填空、縮寫、先回想）留在自己那一題、不帶到新的一回；交卷確認不延續到另一回、快速連點只記一次；模擬考打字時的已作答題數、進度條、無障礙標籤、焦點、游標和中文組字；按數字選答案後的 ← → |
+| `browser/test_c_batch.py` | 及格邊界不四捨五入（35/44、36/44、32/40 開 `passCount`）、一般模擬考、整套模擬考和主頁一致；檢討後排除、改回、全部排除和填空改判時交卷成績不變、另列調整後分數；沒作答分開寫、不記成答錯、主頁錯題複習的說明 |
 | `browser/test_regression.py` | 既有功能：604 題整套模擬考續答和交卷、範例題庫七種題型的直接看答案、模擬考交卷後逐題檢討 |
 
 ## 測試資料
 
-`fixtures/banks` 是合成題庫，沒有真實考題。`basic-v1`、`basic-v2`、`full-3`、`input-3`、`scale-604` 和 `fixtures/backups/basic-v1-progress.json`（2026-11-15 引擎匯出、沒有新欄位的舊備份）來自 2026-12-14 的審查資料包；`kinds-v1`、`kinds-v2` 是同一個 `config.id` 的兩版，用來測跨版本續答：選項換順序、只改解析、只改正解、選項文字改了、題型改了、複選、排序、配對、分類換順序、填空不變、題目撤回。
+`fixtures/banks` 是合成題庫，沒有真實考題。`basic-v1`、`basic-v2`、`full-3`、`input-3`、`scale-604`、`threshold-44` 和 `fixtures/backups/basic-v1-progress.json`（2026-11-15 引擎匯出、沒有新欄位的舊備份）來自 2026-12-14 的審查資料包；`kinds-v1`、`kinds-v2` 是同一個 `config.id` 的兩版，用來測跨版本續答：選項換順序、只改解析、只改正解、選項文字改了、題型改了、複選、排序、配對、分類換順序、填空不變、題目撤回。`threshold-40` 是 `threshold-44` 的前 40 題、開 `passCount`、沒有卷別，用來測剛好 80% 的及格邊界。
