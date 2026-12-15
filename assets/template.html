@@ -11,7 +11,17 @@
   2. id="bank-images"：題目用到的圖片，{"圖片代號": "data:image/...;base64,..." 或 "images/檔名.png"}。
   兩個區塊裡都不能出現 </script 這幾個字。
   下面的程式（引擎）不要改，之後有更新時才能直接換新版。
-  引擎版本：2026-12-14（保護作答進度，修正四個會讓答案遺失或套錯題的問題。題庫格式沒有變；作答紀錄的格式向下相容，舊版引擎讀得到新存的紀錄。
+  引擎版本：2026-12-15（修正答題、倒數和檢討流程的四個問題。題庫格式和作答紀錄的格式都沒有變。
+  1. 時間到：模擬考照交卷前的選擇（picks，用 examDone）算還有幾題沒作答，練習照作答紀錄算；時間到直接交卷後，
+  逐題檢討不再出現時間到的畫面，前後題和鍵盤可用，不會再要求交卷或多記一次（timerHalted 在交卷或做完後不算停住）。
+  交卷後的檢討也不再出現「暫停」。交卷前仍可選「繼續作答，計算超時」。
+  2. 沒送出的輸入（縮寫、填空題的答案，先回想時寫下的想法）照輸入框自己的題號和所屬的那一回存（data-n、data-sid），
+  不再用 currentN()：換題時不會跑到下一題，送出後不會被重畫寫回，開新的一回不會預填上次的字。遮住再打的格子也一樣。
+  3. 「再按一次交卷」的確認綁在按下的那一回（submitArmed 存那一回的 session）：退出、放棄、換卷、交卷都清掉，
+  5 秒後的取消只取消同一回的確認。
+  4. 模擬考裡打字時，已作答題數、進度條、目前這格的顏色和無障礙標籤一起更新，不重畫整頁（輸入框的焦點、游標、中文組字不動）；
+  只輸入空白不算作答。按數字選答案後焦點留在選項上，← → 照樣換題；練習時焦點在選項上也可以用 ← →；按鈕上的 Enter 照按鈕本來的作用。）
+  上一版 2026-12-14：保護作答進度，修正四個會讓答案遺失或套錯題的問題。題庫格式沒有變；作答紀錄的格式向下相容，舊版引擎讀得到新存的紀錄。
   1. 開始新的一回前先問：還沒交卷的模擬考（含只有一題的）和還沒做完的多題練習，按考我一題、題庫地圖、開始練習、整套模擬考、
   易混淆題組、誤選分析或補充題的「練習」時，不再直接蓋掉，主頁先問「繼續原回合／放棄原回合，開始新的／取消」，按確認前不動原本那一回
   （startSession 統一判斷 sessBusy；每日一題用同一個判斷停用按鈕）。只有一題的練習、做完只差看結果的那一回、交卷後的重練、
@@ -28,7 +38,7 @@
   每個畫面最上方都有提醒，可以「重試儲存」或「匯出備份」；主頁最下方本機和帳號同步的狀態分成兩句，各自照實際結果寫。
   記憶體裡的進度照常保留，匯入後寫入失敗時，匯入結果也會說明。
   驗證用的瀏覽器測試放在 tests/browser，見 tests/README.md。）
-  上一版 2026-11-15：填空題補上兩項：題目頁的「AI 解析」按鈕，和補充題表單新增填空題。題庫格式沒有變，沒有填空題的練習簿畫面和行為都和上一版相同。
+  更早 2026-11-15：填空題補上兩項：題目頁的「AI 解析」按鈕，和補充題表單新增填空題。題庫格式沒有變，沒有填空題的練習簿畫面和行為都和上一版相同。
   1. 填空題的 AI 解析：題庫裡的填空題（含 1001 以上的內建補充題）作答後，下方和單選、複選題一樣有「請 AI 解析這題」（要有 sample 能力）。
   提示詞給題目、標準答案、也接受的寫法和這題分不分大小寫，請 AI 說明答案的由來和容易寫錯的地方；情境題組的情境和附圖照樣帶上。
   題目指紋（aiFp）對填空題改算 ans、alts、cmp，改了這三項，舊的解析會標出可能已經過時；其他題型的指紋算法沒有動。
@@ -2226,7 +2236,7 @@ function fillKeyHTML(q){ return `<p>正確答案：<strong class="fmono">${esc(q
 function fillFormHTML(n, q){
   return `<div class="fill-form">
     <label class="recall-label" for="abbr-in">你的答案</label>
-    <div class="row"><input id="abbr-in" class="recall-input fill-in" type="text" maxlength="300" autocomplete="off" autocapitalize="off" spellcheck="false"${fillInAttr(q)} value="${esc(drafts[n] || "")}"><button class="btn primary" data-act="abbr-submit">送出</button></div>
+    <div class="row"><input id="abbr-in" class="recall-input fill-in" type="text" maxlength="300" autocomplete="off" autocapitalize="off" spellcheck="false"${fillInAttr(q)}${draftAttr(n)} value="${esc(draftOf(n))}"><button class="btn primary" data-act="abbr-submit">送出</button></div>
     <p class="fhint">${fillRule(q)}</p>
     <div>${GIVEUP_BTN}</div>
   </div>`;
@@ -2524,7 +2534,7 @@ function startFull(k){
 }
 const KEY = SK.local;
 /* 和最上方說明的「引擎版本」一致，寫進匯出的備份檔。scripts/package_skill.py 會檢查兩邊有沒有對上。 */
-const ENGINE_VERSION = "2026-12-14";
+const ENGINE_VERSION = "2026-12-15";
 /* 主頁最下方的「檢查新版」：按下才連 GitHub，讀 main 分支 repo 根目錄的 VERSION（還沒有時改讀範本最上方的引擎版本）。
    連不到（離線、逾時，或 Claude artifact 不能連外）就給連結讓使用者自己看。引擎版本是日期加一個可有可無的小寫字母，直接比字串排先後。 */
 const ENGINE_REPO = "https://github.com/HelloNiHowMa/Mock-Exam";
@@ -2991,7 +3001,8 @@ document.addEventListener("visibilitychange", () => {
 let autoPaused = false;
 function tmr(){ const s = state.session; return s && s.timer ? s.timer : null; }
 function timerUsed(){ const t = tmr(); if (!t) return 0; return t.used + (t.since ? Math.max(0, Date.now() - t.since) : 0); }
-function timerHalted(){ const t = tmr(); return !!(t && (t.paused || (t.alerted && !t.cont))); }
+/* 交卷或做完之後不算停住（B1）：時間到直接交卷後，逐題檢討的前後題和鍵盤都要能用。 */
+function timerHalted(){ const s = state.session, t = tmr(); if (s && (s.done || s.submitted)) return false; return !!(t && (t.paused || (t.alerted && !t.cont))); }
 function timerStart(){
   const s = state.session, t = tmr();
   if (!t || t.since || s.done || timerHalted() || view !== "quiz") return;
@@ -3076,6 +3087,7 @@ function startSession(ids, mode, opts){
     return;
   }
   replaceAsk = null;
+  disarmSubmit();
   const list = opts.keepOrder ? ids.slice() : shuffle(ids.slice());
   const orders = {};
   list.forEach(n => { orders[n] = shuffle(optIdx(n)); });
@@ -3109,7 +3121,31 @@ function startGroups(indices){
   indices.forEach(gi => { const g = AG[gi]; if (!g) return; shuffle(groupQs(g)).forEach(n => { if (gmap[n] === undefined){ ids.push(n); gmap[n] = gi; } }); });
   if (ids.length) startSession(ids, "pairs", {keepOrder: true, gmap});
 }
+/* 還沒送出的輸入（縮寫、填空題的答案，先回想時寫下的想法）只放在記憶體，屬於某一回的某一題（B2）。
+   輸入框帶 data-n（題號）和 data-sid（哪一回，sessTag）；重畫前照輸入框自己的題號存，不用 currentN()——
+   換題時 s.i 已經先變了，用 currentN() 會把上一題的字存到下一題。換了一回（session 換成另一個物件）就整個清空；
+   那一題送出了（或已經顯示選項）之後不再存，免得重畫時又把舊字寫回去。 */
+const SESS_TAG = new WeakMap(); let sessTagSeq = 0;
+function sessTag(s){ if (!s) return 0; if (!SESS_TAG.has(s)) SESS_TAG.set(s, ++sessTagSeq); return SESS_TAG.get(s); }
+let draftOwner = null;
 const drafts = {};
+function sessDrafts(){
+  const s = state.session;
+  if (s !== draftOwner){ Object.keys(drafts).forEach(k => { delete drafts[k]; }); draftOwner = s; }
+  return drafts;
+}
+function draftOf(n){ const v = sessDrafts()[n]; return v === undefined ? "" : v; }
+function dropDraft(n){ delete sessDrafts()[n]; }
+function draftAttr(n){ return ` data-n="${n}" data-sid="${sessTag(state.session)}"`; }
+function keepDrafts(){
+  const s = state.session; if (!s) return;
+  document.querySelectorAll("#guess[data-n], #abbr-in[data-n]").forEach(el => {
+    const n = Number(el.dataset.n);
+    if (Number(el.dataset.sid) !== sessTag(s) || !s.ids.includes(n)) return;
+    if (el.id === "guess" ? !isHidden(n) : s.answers[n] !== undefined) return;
+    sessDrafts()[n] = el.value;
+  });
+}
 function isHidden(n){
   if (qType(n) !== "mcq") return false;
   const s = state.session;
@@ -3120,11 +3156,11 @@ function reveal(){
   const s = state.session; if (!s) return;
   const n = currentN();
   const inp = document.getElementById("guess");
-  const note = (inp ? inp.value : (drafts[n] || "")).trim().slice(0, 200);
+  const note = (inp ? inp.value : draftOf(n)).trim().slice(0, 200);
   if (!s.revealed) s.revealed = {};
   s.revealed[n] = true;
   if (note){ if (!s.notes) s.notes = {}; s.notes[n] = note; }
-  delete drafts[n];
+  dropDraft(n);
   commit();
   render();
   const h = document.getElementById("qh"); if (h) h.focus({preventScroll:true});
@@ -3256,7 +3292,7 @@ function submitAbbr(giveUp){
   if (timerHalted()) return;
   const fill = isFill(n);
   const inp = document.getElementById("abbr-in");
-  const text = giveUp ? "" : (inp ? inp.value : (drafts[n] || "")).trim().slice(0, 300);
+  const text = giveUp ? "" : (inp ? inp.value : draftOf(n)).trim().slice(0, 300);
   /* 填空題：空白按送出不算作答（它有自己的「不會，直接看答案」），游標回到輸入框。縮寫題照舊，空白送出等於直接看答案。 */
   if (fill && !giveUp && !fillBase(text)){ if (inp) inp.focus(); return; }
   timerStop();
@@ -3264,7 +3300,7 @@ function submitAbbr(giveUp){
   if (!s.snap) s.snap = {};
   s.snap[n] = state.stats[n] ? clone(state.stats[n]) : null;
   s.answers[n] = giveUp || !text ? {text, ok, gaveUp: true} : {text, ok};
-  delete drafts[n];
+  dropDraft(n);
   record(n, ok, fill && giveUp ? null : text);   // 填空題直接看答案記 null，不算進「最近答錯時寫過」；縮寫題照舊記空字串
   commit();
   render();
@@ -3395,7 +3431,7 @@ function drillHTML(n, q, d){
         : `<button class="btn primary" data-act="drill-check" data-i="${i}">確認</button>`}</div>
       ${r.st === "bad" ? `${fill ? fillDiffHTML(q, r.text) : drillDiffHTML(q, r.text)}<p class="fhint">${lock ? "對照好了，按「遮住再打一次」，答案會再遮起來。" : "改好後再按「確認」。"}</p>` : ""}</li>`;
   }).join("");
-  return `<div class="drill${fill ? " fdrill" : ""}" role="group" aria-labelledby="drill-h">
+  return `<div class="drill${fill ? " fdrill" : ""}"${draftAttr(n)} role="group" aria-labelledby="drill-h">
     <h4 id="drill-h">遮住再打：把${what}打 ${DRILL_N} 次</h4>
     <p class="fhint">第 1 次可以看著答案打，第 2、3 次打的時候答案會先遮住。這只是練習，不會記進作答紀錄。</p>
     <ol class="drill-rows">${rows}</ol>
@@ -3403,7 +3439,10 @@ function drillHTML(n, q, d){
   </div>`;
 }
 /* ---------- 模擬考：作答時不顯示對錯，交卷時才一次記錄 ---------- */
-let submitArmed = false, submitTimer = null;
+/* 「再按一次交卷」的確認綁在按下的那一回（B3）：submitArmed 是那一回的 session，換卷、退出、放棄或交卷都清掉，
+   5 秒後的取消也只取消同一回的確認。 */
+let submitArmed = null, submitTimer = null;
+function disarmSubmit(){ submitArmed = null; clearTimeout(submitTimer); submitTimer = null; }
 /* 題庫拖拉題轉成分類題（cls）後可以出在模擬考；仍看圖自評的拖拉題（imgdd）不放進模擬考。 */
 function examKind(n){ const q = byN[n]; return q && q.type === "multi" ? "multi" : q && q.type === "imgdd" ? "imgdd" : q && q.type === "cls" ? "cls" : qType(n); }
 function examDone(s, n){
@@ -3422,7 +3461,7 @@ function pick(n, oi){
     const cur = Array.isArray(s.picks[n]) ? s.picks[n] : [];
     s.picks[n] = cur.includes(oi) ? cur.filter(x => x !== oi) : cur.concat([oi]);
   } else s.picks[n] = oi;
-  submitArmed = false;
+  disarmSubmit();
   saveLocal();
   render();
   const b = document.querySelector(`.opt[data-opt="${oi}"]`); if (b) b.focus();
@@ -3432,7 +3471,7 @@ function examGo(i){
   if (i < 0 || i >= s.ids.length || i === s.i) return;
   timerStop();
   s.i = i;
-  submitArmed = false;
+  disarmSubmit();
   saveLocal();
   render(true);
   timerStart();
@@ -3461,10 +3500,22 @@ function submitExam(){
     state.prefs = Object.assign({}, state.prefs, {fullRes: cur, t: Date.now()});
   }
   s.submitted = true; s.done = true; s.i = 0;
-  submitArmed = false;
+  disarmSubmit();
   commit();
   view = "summary";
   render(true);
+}
+function examGtag(s, done, total){ return `${s.full !== undefined && SET_BY[s.full] ? `${esc(SET_BY[s.full].name)}整套模擬考` : "模擬考"}：交卷後才會看到答案（已作答 ${done} / ${total} 題）`; }
+function examNavLabel(s, x, i){ const cs = caseOf(x); return `第 ${i + 1} 題，${examDone(s, x) ? "已作答" : "未作答"}${isMarked(x) ? "，已標記" : ""}${cs ? `，情境題組：${esc(cs.title)}` : ""}`; }
+/* 模擬考裡打字時（填空、縮寫題）不重畫整頁：只更新已作答題數、進度條、目前這格的顏色和無障礙標籤，
+   輸入框的焦點、游標和中文組字都不動（B4）。 */
+function examPaint(s){
+  const total = s.ids.length, done = s.ids.filter(x => examDone(s, x)).length;
+  const g = document.querySelector(".gtag"); if (g) g.innerHTML = examGtag(s, done, total);
+  const bar = document.querySelector(".pbar span"); if (bar) bar.style.width = `${Math.round(done / total * 100)}%`;
+  const c = document.querySelector(".navc.cur");
+  if (c){ const x = s.ids[s.i]; c.classList.toggle("done", examDone(s, x)); c.setAttribute("aria-label", examNavLabel(s, x, s.i)); }
+  const sb = document.querySelector('[data-act="exam-submit"]'); if (sb && submitArmed !== s) sb.textContent = "交卷";
 }
 function examBodyHTML(s, n, q){
   const kind = examKind(n);
@@ -3503,18 +3554,18 @@ function examBodyHTML(s, n, q){
   const nav = s.ids.map((x, i) => {
     const d = examDone(s, x), mk = isMarked(x);
     const cs = caseOf(x);
-    return `<button class="navc${d ? " done" : ""}${mk ? " marked" : ""}${i === s.i ? " cur" : ""}${cs ? ` incase case-${cs.alt ? "b" : "a"}` : ""}" data-act="exam-goto" data-i="${i}" aria-label="第 ${i + 1} 題，${d ? "已作答" : "未作答"}${mk ? "，已標記" : ""}${cs ? `，情境題組：${esc(cs.title)}` : ""}"${i === s.i ? ' aria-current="true"' : ""}>${i + 1}</button>`;
+    return `<button class="navc${d ? " done" : ""}${mk ? " marked" : ""}${i === s.i ? " cur" : ""}${cs ? ` incase case-${cs.alt ? "b" : "a"}` : ""}" data-act="exam-goto" data-i="${i}" aria-label="${examNavLabel(s, x, i)}"${i === s.i ? ' aria-current="true"' : ""}>${i + 1}</button>`;
   }).join("");
   const left = total - done;
   return `
   <div class="pbar" aria-hidden="true"><span style="width:${Math.round(done / total * 100)}%"></span></div>
-  <p class="gtag">${s.full !== undefined && SET_BY[s.full] ? `${esc(SET_BY[s.full].name)}整套模擬考` : "模擬考"}：交卷後才會看到答案（已作答 ${done} / ${total} 題）</p>${casePanelHTML(n)}
+  <p class="gtag">${examGtag(s, done, total)}</p>${casePanelHTML(n)}
   <div class="qhead"><h2 id="qh" tabindex="-1">${kind === "abbr" ? "縮寫題" : esc(qLabel(n))}</h2><span class="src${isUserExtra(n) ? " src-extra" : ""}">${srcName(n)}</span>${tag ? `<span class="src">${tag}</span>` : ""}${q.from ? `<span class="src">變化自${esc(qLabel(q.from))}</span>` : ""}<button class="markbtn" id="markbtn" data-act="mark" aria-pressed="${isMarked(n)}"><svg viewBox="0 0 14 16" aria-hidden="true"><path d="M2 1.5h10v13l-5-3.6-5 3.6z"/></svg>${isMarked(n) ? "已標記" : "標記待檢查"}</button></div>
   ${qvNoteHTML(s, n)}${body}
   <div class="exam-nav">
     <button class="btn ghost" data-act="exam-prev" ${s.i === 0 ? "disabled" : ""}>上一題</button>
     <button class="btn ghost" data-act="exam-next" ${s.i === total - 1 ? "disabled" : ""}>下一題</button>
-    <button class="btn primary submit" data-act="exam-submit">${submitArmed ? (left ? `還有 ${left} 題沒作答，再按一次交卷` : "再按一次確認交卷") : "交卷"}</button>
+    <button class="btn primary submit" data-act="exam-submit">${submitArmed === s ? (left ? `還有 ${left} 題沒作答，再按一次交卷` : "再按一次確認交卷") : "交卷"}</button>
   </div>
   <p class="keys" style="margin-top:10px">${keys}</p>
   <h3 class="subgrid-title">題目導覽</h3>
@@ -3545,7 +3596,7 @@ function moveItem(from, to){
   if (from === to || from < 0 || to < 0 || from >= arr.length || to >= arr.length) return;
   if (q.type === "match"){ const t = arr[from]; arr[from] = arr[to]; arr[to] = t; }
   else { const x = arr.splice(from, 1)[0]; arr.splice(to, 0, x); }
-  if (s.exam && !s.submitted){ if (!s.picks) s.picks = {}; s.picks[n] = true; submitArmed = false; }
+  if (s.exam && !s.submitted){ if (!s.picks) s.picks = {}; s.picks[n] = true; disarmSubmit(); }
   saveLocal();
   render();
 }
@@ -3874,7 +3925,7 @@ function clsSetPlace(s, n, place){
   if (s.exam && !s.submitted){
     if (!s.picks) s.picks = {};
     if (place.some(x => x >= 0)) s.picks[n] = true; else delete s.picks[n];
-    submitArmed = false;
+    disarmSubmit();
   }
   saveLocal();
 }
@@ -5718,7 +5769,7 @@ function renderQuiz(){
   const sr = answered && !excluded ? srs(n) : null;
   const hidden = isHidden(n);
   const note = s.notes && s.notes[n] ? s.notes[n] : "";
-  const guessVal = drafts[n] !== undefined ? drafts[n] : note;
+  const guessVal = sessDrafts()[n] !== undefined ? sessDrafts()[n] : note;
   const drill = (abbr || fill) && answered && !s.exam ? drillOf(n, ok) : null;
   const cover = drillCovered(drill);
 
@@ -5765,14 +5816,15 @@ function renderQuiz(){
 
   const tv = timerView();
   const t = tmr();
-  const timerBar = tv ? `<span class="timer${tv.cls ? " " + tv.cls : ""}" id="timer" role="timer">${tv.text}</span>${!timerHalted() && s.answers[n] === undefined ? `<button class="btn text" data-act="pause">暫停</button>` : ""}` : "";
+  const timerBar = tv ? `<span class="timer${tv.cls ? " " + tv.cls : ""}" id="timer" role="timer">${tv.text}</span>${!timerHalted() && !s.done && !s.submitted && s.answers[n] === undefined ? `<button class="btn text" data-act="pause">暫停</button>` : ""}` : "";
   const bar = `
   <div class="qbar">
     <button class="btn text" data-act="quit">結束練習</button>
     <div class="qright">${timerBar}<span class="prog">${s.i + 1} / ${s.ids.length}</span></div>
   </div>`;
-  if (t && t.alerted && !t.cont){
-    const left = s.ids.filter(x => s.answers[x] === undefined).length;
+  /* 時間到（B1）：模擬考交卷前的選擇存在 picks，用 examDone 算還有幾題沒作答；練習照作答紀錄算。交卷後（逐題檢討）不再出現。 */
+  if (t && t.alerted && !t.cont && !s.done && !s.submitted){
+    const left = s.ids.filter(x => s.exam ? !examDone(s, x) : s.answers[x] === undefined).length;
     return bar + `
   <div class="halt timeup" role="alert">
     <h3>時間到</h3>
@@ -5780,7 +5832,7 @@ function renderQuiz(){
     <div class="row"><button class="btn primary big" data-act="finish">結束並看結果</button><button class="btn ghost" data-act="overtime">繼續作答，計算超時</button></div>
   </div>`;
   }
-  if (t && t.paused){
+  if (t && t.paused && !s.done && !s.submitted){
     return bar + `
   <div class="halt">
     <h3>已暫停</h3>
@@ -5799,7 +5851,7 @@ function renderQuiz(){
   <p class="abbr-cat">類別：${esc(q.cat || "自訂")}</p>
   ${answered ? "" : `<div class="abbr-form">
     <label class="recall-label" for="abbr-in">英文全名</label>
-    <div class="row"><input id="abbr-in" class="recall-input" type="text" maxlength="300" autocomplete="off" autocapitalize="off" spellcheck="false" lang="en" value="${esc(drafts[n] || "")}"><button class="btn primary" data-act="abbr-submit">送出</button></div>
+    <div class="row"><input id="abbr-in" class="recall-input" type="text" maxlength="300" autocomplete="off" autocapitalize="off" spellcheck="false" lang="en"${draftAttr(n)} value="${esc(draftOf(n))}"><button class="btn primary" data-act="abbr-submit">送出</button></div>
     <p class="fhint">大小寫、標點、連字號和單複數都不影響判定。</p>
     <div><button class="btn ghost" data-act="abbr-giveup">不會，直接看答案</button></div>
   </div>`}` : fill ? `${qStemHTML(q)}${qimgHTML(q)}
@@ -5807,7 +5859,7 @@ function renderQuiz(){
   ${hidden ? `<div class="recall">
     <p class="recall-lead">先想想答案是什麼，想好再看選項。</p>
     <label class="recall-label" for="guess">你想到的答案（可以不寫）</label>
-    <input id="guess" class="recall-input" type="text" maxlength="200" autocomplete="off" spellcheck="false" value="${esc(guessVal)}">
+    <input id="guess" class="recall-input" type="text" maxlength="200" autocomplete="off" spellcheck="false"${draftAttr(n)} value="${esc(guessVal)}">
     <button class="btn primary big" data-act="reveal">顯示選項</button>
   </div>` : `${note ? `<p class="yourguess">你想到的答案：<span>${esc(note)}</span></p>` : ""}${mq && !answered ? `<p class="multi-hint">${multiHint(q, true)}</p>` : ""}<div class="opts${mq ? " multi" : ""}">${opts}</div>${mq && !answered ? `<div class="dsubmit gu"><button class="btn primary big" data-act="multi-submit" ${msel.length ? "" : "disabled"}>送出答案${msel.length ? `（已選 ${msel.length} 個）` : ""}</button>${GIVEUP_BTN}</div>` : !answered && !reviewMiss && !s.exam ? `<div class="dsubmit gu">${GIVEUP_BTN}</div>` : ""}`}`}
   ${fb}`;
@@ -5870,12 +5922,11 @@ function renderSummary(){
 
 const $app = document.getElementById("app");
 function render(scrollTop){
-  const g = document.getElementById("guess");
-  const ai0 = document.getElementById("abbr-in");
-  if ((g || ai0) && state.session){ const cn = currentN(); if (cn !== null) drafts[cn] = (g || ai0).value; }
+  keepDrafts();
+  /* 遮住再打的格子也照它所屬的題號存（drill 區塊上的 data-n），不用 currentN()（B2）。 */
   if (state.session){
-    const dn = document.querySelectorAll("input[data-drill]"), dd = dn.length ? drills[currentN()] : null;
-    if (dd) dn.forEach(el => { const r = dd.rows[Number(el.dataset.drill)]; if (r && r.st !== "ok" && !el.readOnly) r.text = el.value; });
+    const box = document.querySelector(".drill[data-n]"), dd = box && Number(box.dataset.sid) === sessTag(state.session) ? drills[Number(box.dataset.n)] : null;
+    if (dd) box.querySelectorAll("input[data-drill]").forEach(el => { const r = dd.rows[Number(el.dataset.drill)]; if (r && r.st !== "ok" && !el.readOnly) r.text = el.value; });
   }
   if (view === "edit" && !skipCollectOnce) collectForm();
   skipCollectOnce = false;
@@ -5955,9 +6006,9 @@ $app.addEventListener("input", e => {
   const n = currentN(); if (n === null) return;
   if (!s.picks) s.picks = {};
   s.picks[n] = t.value;
-  submitArmed = false;
+  disarmSubmit();
   saveLocal();
-  const c = document.querySelector(".navc.cur"); if (c) c.classList.toggle("done", examDone(s, n));
+  examPaint(s);
 });
 $app.addEventListener("change", e => {
   const t = e.target;
@@ -6177,9 +6228,13 @@ $app.addEventListener("click", e => {
   if (act === "exam-next"){ examGo(state.session.i + 1); return; }
   if (act === "exam-goto"){ examGo(Number(b.dataset.i)); return; }
   if (act === "exam-submit"){
-    const s = state.session;
-    if (!submitArmed){ submitArmed = true; render(); clearTimeout(submitTimer); submitTimer = setTimeout(() => { submitArmed = false; if (view === "quiz") render(); }, 5000); const sb = document.querySelector('[data-act="exam-submit"]'); if (sb) sb.focus(); }
-    else { clearTimeout(submitTimer); submitExam(); }
+    const s = state.session; if (!s || !s.exam || s.submitted) return;
+    if (submitArmed !== s){
+      disarmSubmit(); submitArmed = s; render();
+      submitTimer = setTimeout(() => { if (submitArmed === s){ submitArmed = null; if (view === "quiz") render(); } }, 5000);
+      const sb = document.querySelector('[data-act="exam-submit"]'); if (sb) sb.focus();
+    }
+    else { disarmSubmit(); submitExam(); }
     return;
   }
   if (act === "exam-review"){ const s = state.session; if (s){ s.i = b.dataset.i !== undefined ? Number(b.dataset.i) : 0; view = "quiz"; render(true); } return; }
@@ -6196,7 +6251,7 @@ $app.addEventListener("click", e => {
   if (act === "drill-check"){ drillCheck(Number(b.dataset.i)); return; }
   if (act === "drill-again"){ drillAgain(Number(b.dataset.i)); return; }
   if (act === "drill-open"){ drillOpen(); return; }
-  if (act === "pause"){ const t = tmr(); if (t){ timerStop(); t.paused = true; commit(); render(); } return; }
+  if (act === "pause"){ const t = tmr(), s = state.session; if (t && !s.done && !s.submitted){ timerStop(); t.paused = true; commit(); render(); } return; }
   if (act === "unpause"){ const t = tmr(); if (t){ t.paused = false; commit(); render(true); timerStart(); } return; }
   if (act === "overtime"){ const t = tmr(); if (t){ t.cont = true; commit(); render(true); timerStart(); } return; }
   if (act === "finish" && state.session && state.session.exam && !state.session.submitted){ submitExam(); return; }
@@ -6233,8 +6288,8 @@ $app.addEventListener("click", e => {
   else if (act === "replace-cancel"){ replaceAsk = null; render(); const r = document.querySelector('[data-act="resume"]'); if (r) r.focus(); }
   else if (act === "replace-go"){ const r = replaceAsk; replaceAsk = null; if (r) r.run(); else render(); }
   else if (act === "resume-summary"){ if (state.session){ timerStop(); state.session.done = true; commit(); view = "summary"; render(true); } }
-  else if (act === "discard"){ state.session = null; commit(); render(); }
-  else if (act === "quit"){ timerStop(); if (sessOver(state.session)) state.session = null; commit(); view = "home"; render(true); }
+  else if (act === "discard"){ disarmSubmit(); state.session = null; commit(); render(); }
+  else if (act === "quit"){ timerStop(); disarmSubmit(); if (sessOver(state.session)) state.session = null; commit(); view = "home"; render(true); }
   else if (act === "next"){ next(); }
   else if (act === "home"){ state.session = null; commit(); view = "home"; render(true); }
   else if (act === "retry-wrong"){
@@ -6294,11 +6349,13 @@ document.addEventListener("keydown", e => {
     if (e.shiftKey){ if (mm){ const ix = mm[1] ? Number(mm[1]) - 1 : "ABCDEF".indexOf(mm[2]); if (ix < ord.length){ e.preventDefault(); (mm[1] ? toggleElim : toggleMaybe)(n, ord[ix]); } } return; }
     let ix = "123456".indexOf(k); if (ix < 0) ix = "abcdef".indexOf(k);
     if (ix >= 0 && k.length === 1 && ix < ord.length){ e.preventDefault(); pick(n, ord[ix]); return; }
-    if ((k === "arrowright" || k === "enter") && !onButton){ e.preventDefault(); examGo(s.i + 1); return; }
-    if (k === "arrowleft" && !onButton){ e.preventDefault(); examGo(s.i - 1); return; }
+    /* ← → 換題，焦點在選項、導覽格這些按鈕上也一樣（按數字選答案後焦點會留在選項上，B4）；按鈕上的 Enter 照按鈕本來的作用。 */
+    if (k === "arrowright" || (k === "enter" && !onButton)){ e.preventDefault(); examGo(s.i + 1); return; }
+    if (k === "arrowleft"){ e.preventDefault(); examGo(s.i - 1); return; }
     return;
   }
-  if (!s.exam && s.ids.length > 1 && !inInput && !onButton){
+  const onOpt = !!(e.target && e.target.closest && e.target.closest("button.opt"));
+  if (!s.exam && s.ids.length > 1 && !inInput && (!onButton || onOpt)){
     if (k === "arrowleft"){ e.preventDefault(); goTo(s.i - 1); return; }
     if (k === "arrowright" && !answered){ e.preventDefault(); skipNext(); return; }
   }
