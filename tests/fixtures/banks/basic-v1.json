@@ -1,0 +1,39 @@
+{
+  "config": {
+    "id": "qa-mock-basic",
+    "title": "QA 練習簿 basic-v1",
+    "passLine": 80
+  },
+  "questions": [
+    {
+      "n": 1,
+      "q": "Q1",
+      "o": [
+        "yes",
+        "no"
+      ],
+      "a": 0,
+      "e": "because"
+    },
+    {
+      "n": 2,
+      "q": "Q2",
+      "o": [
+        "yes",
+        "no"
+      ],
+      "a": 0,
+      "e": "because"
+    },
+    {
+      "n": 3,
+      "q": "Q3",
+      "o": [
+        "yes",
+        "no"
+      ],
+      "a": 0,
+      "e": "because"
+    }
+  ]
+}
