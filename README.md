@@ -98,6 +98,7 @@
 | AI 解析 | 發佈成 Claude artifact 時，單選、複選、填空題的題目下方有「請 AI 解析這題」；補充題表單有「請 AI 幫忙寫」。題目改過之後，舊的解析會標出可能已經過時 | 初版（過時提醒：2026-10-29；填空題：2026-11-15） |
 | 帳號同步 | 發佈成 Claude artifact 時，作答紀錄跟著 Claude 帳號 | 初版 |
 | 備份作答紀錄 | 匯出、匯入 JSON，換裝置或交給別人分析 | 2026-10-20b |
+| 匯出題庫 | 把練習簿目前的題庫和圖片存成一個 JSON 檔，`build.py` 和 skill 都能直接讀；作答者在頁面上新增的補充題可以勾選一起匯出；`config.bankExport: false` 可以不顯示 | 2026-12-20 |
 | 儲存狀態 | 主頁最下方分開寫本機和帳號同步的狀態；瀏覽器存不進去時，每個畫面最上方提醒，可以重試或匯出備份 | 2026-12-14 |
 | 檢查新版 | 主頁最下方顯示引擎版本，按一下和 GitHub 比對 | 2026-10-20c |
 
@@ -235,6 +236,15 @@ python3 scripts/build.py --extract 舊練習簿.html --dump old
 # 修改 old/bank.json
 python3 scripts/build.py --bank old/bank.json --images-json old/images.json --out 新練習簿.html
 ```
+
+手上連 HTML 都沒有（例如練習簿只發佈在 Claude 或內部網站上）時，打開練習簿，在主頁最下方按「匯出題庫」存下 `<config.id>-bank-YYYYMMDD.json`（引擎版本 2026-12-20 起），用同樣的方法取出，或直接拿它重新產生：
+
+```bash
+python3 scripts/build.py --extract 匯出的題庫.json --dump old         # 拆回 bank.json、images.json
+python3 scripts/build.py --bank 匯出的題庫.json --out 新練習簿.html   # 或直接重新產生，圖片跟著檔案走
+```
+
+匯出檔的欄位和「把作答者新增的補充題收進題庫」的對照表見 [`references/schema.md`](references/schema.md) 第 11 節。
 
 同樣的步驟也能把舊練習簿升級到新版引擎：取出題庫，用新的範本重新產生。只要 `config.id` 和題號沒變，而且新檔案放在原本的位置（同一個網址，或更新同一個 artifact），原本的作答紀錄會接續下去。
 
@@ -392,6 +402,16 @@ python3 scripts/build.py --bank old/bank.json --images-json old/images.json --ou
 - AI 解析不在備份檔裡。
 
 備份檔的欄位、題號的編法和合併規則見 [`references/progress-format.md`](references/progress-format.md)，要自己分析作答情形時可以參考。
+
+### 匯出題庫
+
+主頁最下方的「匯出題庫」把這份練習簿目前的題庫存成一個 JSON 檔（`<config.id>-bank-YYYYMMDD.json`），或複製到剪貼簿：設定、題目、縮寫題、易混淆題組、情境題組、章節、卷別和圖片，和產生這份練習簿時用的題庫一模一樣。要修改、擴充題庫，或搬到別的平台重新產生練習簿時，交給 Claude 的 skill 或 `scripts/build.py` 都能直接讀（見上面「修改已經發出去的練習簿」）。
+
+- 檔案裡沒有作答紀錄，作答紀錄用「備份作答紀錄」。
+- 你在頁面上新增過補充題時，會多一個「一併匯出」的勾選框（預設勾選）。補充題放在檔案裡另外的欄位，不會混進題庫，要不要收進正式題庫由維護的人決定。
+- 圖片是路徑（例如 `images/topo1.png`）時，檔案裡只記下路徑，圖片檔要另外保留，畫面上會提醒。
+- 能不能下載的規則和備份作答紀錄相同：發佈在 Claude 的練習簿要宣告 `downloads` 能力，不能下載時改用「複製到剪貼簿」。
+- 維護的人在 config 寫 `"bankExport": false` 時不顯示這個按鈕。題庫本來就寫在 HTML 裡，這只是不顯示按鈕，不是保護。
 
 ### 清除所有進度
 
