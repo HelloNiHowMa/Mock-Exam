@@ -6,6 +6,10 @@
   python build.py --bank bank.json --check          # 只檢查格式與品質，不產生檔案
   python build.py --extract 舊練習簿.html --dump 資料夾 # 從現有練習簿取出 bank.json 和 images.json
   python build.py --bank 資料夾/bank.json --images-json 資料夾/images.json --out 新版.html
+  python build.py --extract 匯出的題庫.json --dump 資料夾  # 練習簿主頁「匯出題庫」存下的檔案，也拆成 bank.json、images.json
+  python build.py --bank 匯出的題庫.json --out 新版.html    # 或直接拿它產生練習簿（圖片跟著檔案走）
+
+匯出的題庫檔（format: "mock-exam-bank"，引擎版本 2026-12-20 起）：read_bank_file 拆開包裝，格式見 references/schema.md 第 11 節。
 
 情境題組（cases）：題庫可以加一段共用的情境文字底下掛好幾題，檢查規則見 validate_cases 和 references/schema.md 第 5 節。
 卷別（sets）、題幹區塊（blk）、逐選項解析（oe）：檢查規則見 validate_sets、blk_error 和 references/schema.md 第 2.7 到 2.9 節、第 7 節。
@@ -267,7 +271,7 @@ def validate_config(cfg, errors):
     xt = cfg.get("extraTime")
     if xt is not None and not (isinstance(xt, (int, float)) and not isinstance(xt, bool) and 0 < xt <= 1):
         errors.append("config.extraTime（非母語加時的比例）要是大於 0、最多 1 的數字，例如 0.25 代表多 25%。")
-    for k in ("multiCount", "passCount"):
+    for k in ("multiCount", "passCount", "bankExport"):
         if k in cfg and not isinstance(cfg[k], bool):
             errors.append(f"config.{k} 要是 true 或 false（不加引號）。")
     if "fillCmp" in cfg and cfg["fillCmp"] not in FILL_CMP:
@@ -888,6 +892,56 @@ def as_list(bank, key):
     return v if isinstance(v, list) else []
 
 
+# 練習簿主頁「匯出題庫」存下的檔案（引擎版本 2026-12-20 起），格式見 references/schema.md 第 11 節：
+# {"format": "mock-exam-bank", "formatVersion": 1, "engine", "id", "title", "exportedAt", "bank": {...}, "images": {...},
+#  "extras": [...]（可省略）, "extraGroups": [...]（可省略）}
+BANK_FORMAT = "mock-exam-bank"
+BANK_FORMAT_VERSION = 1
+
+
+def read_bank_file(obj, path):
+    """obj 是匯出的題庫檔時拆開包裝，回傳 (bank, images, meta)；是一般的題庫 JSON 時回傳 None。
+    看得出是別種檔案（作答紀錄備份）、版本太新或內容壞掉時，直接結束並說明。"""
+    if not isinstance(obj, dict):
+        return None
+    fmt = obj.get("format")
+    if fmt == "mock-exam-progress":
+        sys.exit(f"{path} 是「備份作答紀錄」匯出的作答紀錄，不是題庫。題庫請在練習簿主頁按「匯出題庫」存下來，或用 --extract 讀練習簿的 HTML。")
+    if fmt != BANK_FORMAT:
+        return None
+    ver = obj.get("formatVersion")
+    if not is_int(ver) or ver < 1:
+        sys.exit(f"{path} 的 formatVersion 要是 1 以上的整數，看不出是哪一版匯出的題庫檔。")
+    if ver > BANK_FORMAT_VERSION:
+        sys.exit(f"{path} 是比較新版的練習簿匯出的（formatVersion {ver}），這份 build.py 只讀得懂 {BANK_FORMAT_VERSION}。請先更新 skill（重新安裝）再試。")
+    bank = obj.get("bank")
+    if not isinstance(bank, dict):
+        sys.exit(f"{path} 裡的 bank 要是 {{ }} 物件，取不出題庫。")
+    images = obj.get("images")
+    if images is None:
+        images = {}
+    if not isinstance(images, dict):
+        sys.exit(f'{path} 裡的 images 要是 {{ }} 物件：{{"圖片代號": "data:image/…" 或路徑}}。')
+    extras, groups = obj.get("extras"), obj.get("extraGroups")
+    meta = {"engine": obj["engine"] if s(obj.get("engine")) else "",
+            "exportedAt": obj["exportedAt"] if s(obj.get("exportedAt")) else "",
+            "extras": extras if isinstance(extras, list) else [],
+            "extraGroups": groups if isinstance(groups, list) else []}
+    return bank, images, meta
+
+
+def export_desc(meta):
+    """「引擎版本 2026-12-20，2026-12-20T03:00:00Z 匯出」這類說明；兩樣都沒有時回傳空字串。"""
+    parts = ([f"引擎版本 {meta['engine']}"] if meta["engine"] else []) + ([f"{meta['exportedAt']} 匯出"] if meta["exportedAt"] else [])
+    return "（" + "，".join(parts) + "）" if parts else ""
+
+
+def extras_desc(meta):
+    """「補充題 3 題、自訂題組 1 組」；都沒有時回傳空字串。"""
+    parts = ([f"補充題 {len(meta['extras'])} 題"] if meta["extras"] else []) + ([f"自訂題組 {len(meta['extraGroups'])} 組"] if meta["extraGroups"] else [])
+    return "、".join(parts)
+
+
 def load_images(folder, wanted):
     imgs, notes = {}, []
     if not folder:
@@ -988,10 +1042,47 @@ def _decode_after(t, marker):
         return json.loads(_js_to_json(t[i:_literal_end(t, i)]))
 
 
+def dump_summary(src, bank, imgs, out):
+    nc = len(bank["cases"]) if isinstance(bank.get("cases"), list) else 0
+    ns = len(bank["sets"]) if isinstance(bank.get("sets"), list) else 0
+    return (f"已從{src}取出 {len(as_list(bank, 'questions'))} 題、縮寫 {len(as_list(bank, 'abbr'))} 個"
+            f"{f'、情境題組 {nc} 組' if nc else ''}{f'、卷別 {ns} 卷' if ns else ''}、圖片 {len(imgs)} 張到 {out}/")
+
+
+def extract_export(text, path, out):
+    """練習簿主頁「匯出題庫」存下的檔案拆成 bank.json、images.json；有作答者在頁面上新增的補充題或自訂題組時，另外寫 extras.json。"""
+    try:
+        obj = json.loads(text)
+    except json.JSONDecodeError as e:
+        sys.exit(f"{path} 不是合法的 JSON：第 {e.lineno} 行第 {e.colno} 字，{e.msg}")
+    got = read_bank_file(obj, path)
+    if got is None:
+        if isinstance(obj, dict) and ("questions" in obj or "config" in obj):
+            sys.exit(f"{path} 已經是題庫 JSON（bank.json 的格式），不用取出，直接用 --bank 產生練習簿。")
+        sys.exit(f'看不出 {path} 是什麼：不是練習簿的 HTML，也不是練習簿主頁「匯出題庫」存下的檔案（format 要是 "{BANK_FORMAT}"）。')
+    bank, imgs, meta = got
+    out.mkdir(parents=True, exist_ok=True)
+    (out / "bank.json").write_text(json.dumps(bank, ensure_ascii=False, indent=2), encoding="utf-8")
+    (out / "images.json").write_text(json.dumps(imgs, ensure_ascii=False), encoding="utf-8")
+    print(dump_summary("匯出的題庫檔" + export_desc(meta), bank, imgs, out))
+    mine = extras_desc(meta)
+    if mine:
+        ex = out / "extras.json"
+        ex.write_text(json.dumps({"extras": meta["extras"], "extraGroups": meta["extraGroups"]}, ensure_ascii=False, indent=2), encoding="utf-8")
+        print(f"另外把作答者在頁面上新增的{mine}寫進 {ex}。它們不在 bank.json 裡；要收進正式題庫，"
+              "照 SKILL.md「把作答者新增的補充題收進題庫」改寫成題庫的題目（對照表見 references/schema.md 第 11 節）。")
+    for line in fig_report("", bank):
+        print(line)
+
+
 def extract(html_path, dump_dir):
-    """從練習簿 HTML 取出題庫。新版讀資料區塊；舊版（題目寫在程式裡）盡量轉成新格式並沿用作答紀錄的 key。"""
+    """從練習簿 HTML 取出題庫。新版讀資料區塊；舊版（題目寫在程式裡）盡量轉成新格式並沿用作答紀錄的 key。
+    也接受練習簿主頁「匯出題庫」存下的 JSON 檔（extract_export）。"""
     t = read_text(html_path, "練習簿")
     out = Path(dump_dir)
+    if t.lstrip().startswith(("{", "[")):
+        extract_export(t, html_path, out)
+        return
     out.mkdir(parents=True, exist_ok=True)
     m = re.search(r'<script type="application/json" id="bank">\n(.*?)\n</script>', t, re.S)
     if m and not m.group(1).strip().startswith("__"):
@@ -1026,9 +1117,7 @@ def extract(html_path, dump_dir):
         sys.exit("這份練習簿的題庫資料區塊不是 { } 物件，取不出題庫。")
     (out / "bank.json").write_text(json.dumps(bank, ensure_ascii=False, indent=2), encoding="utf-8")
     (out / "images.json").write_text(json.dumps(imgs, ensure_ascii=False), encoding="utf-8")
-    nc = len(bank["cases"]) if isinstance(bank.get("cases"), list) else 0
-    ns = len(bank["sets"]) if isinstance(bank.get("sets"), list) else 0
-    print(f"已從{kind}練習簿取出 {len(as_list(bank, 'questions'))} 題、縮寫 {len(as_list(bank, 'abbr'))} 個{f'、情境題組 {nc} 組' if nc else ''}{f'、卷別 {ns} 卷' if ns else ''}、圖片 {len(imgs)} 張到 {out}/")
+    print(dump_summary(f"{kind}練習簿", bank, imgs, out))
     if kind == "舊版":
         print("提醒：config 是從舊程式推測的，請檢查 title、subtitle、aiRole 等欄位；storageKeys 沿用舊的作答紀錄，不要刪。")
     for line in fig_report(t, bank):
@@ -1077,10 +1166,10 @@ def embed(tpl, block_id, obj):
 
 def main():
     ap = argparse.ArgumentParser(description="把題庫 JSON 塞進練習簿範本")
-    ap.add_argument("--bank", help="題庫 JSON 檔")
+    ap.add_argument("--bank", help="題庫 JSON 檔（也可以是練習簿主頁「匯出題庫」存下的檔案，圖片跟著檔案走）")
     ap.add_argument("--images", help="圖片資料夾（檔名去掉副檔名 = 圖片代號）")
     ap.add_argument("--images-json", help="圖片對照表 JSON（{代號: data URI 或路徑}），例如 --extract 取出的 images.json")
-    ap.add_argument("--extract", help="從現有的練習簿 HTML 取出題庫")
+    ap.add_argument("--extract", help="從現有的練習簿 HTML（或主頁「匯出題庫」存下的 JSON 檔）取出題庫")
     ap.add_argument("--dump", help="--extract 的輸出資料夾")
     ap.add_argument("--template", default=str(DEFAULT_TEMPLATE), help="範本 HTML")
     ap.add_argument("--out", help="輸出的 HTML")
@@ -1094,6 +1183,12 @@ def main():
         sys.exit("要指定 --bank 題庫檔（或用 --extract 取出現有練習簿的題庫）。")
 
     bank = read_json(args.bank, "題庫")
+    # 練習簿主頁「匯出題庫」存下的檔案：拆開包裝，裡面的圖片當成最底層的圖片來源（--images、--images-json 給的同名圖片優先）
+    pack = read_bank_file(bank, args.bank)
+    pack_imgs, pack_meta = {}, None
+    if pack:
+        bank, pack_imgs, pack_meta = pack
+        print(f"讀入練習簿匯出的題庫檔{export_desc(pack_meta)}。")
     if not isinstance(bank, dict):
         # 最外層不是物件時沒有東西可以檢查，--force 也產生不了能用的練習簿
         sys.exit("錯誤：題庫最外層要是一個 { } 物件，裡面放 config、questions、abbr、groups。")
@@ -1104,7 +1199,19 @@ def main():
                if isinstance(b, dict) and b.get("t") == "img" and isinstance(b.get("img"), str)}
     wanted |= {k for c in (bank.get("cases") if isinstance(bank.get("cases"), list) else []) if isinstance(c, dict)
                for k in (c.get("img") if isinstance(c.get("img"), list) else []) if isinstance(k, str)}
-    imgs, img_notes = load_images(args.images, wanted)
+    imgs, img_notes = {}, []
+    if pack_meta is not None:
+        unused = [k for k in pack_imgs if k not in wanted]
+        if unused:
+            img_notes.append(f"匯出的題庫檔裡有 {len(unused)} 張圖沒有被題目用到，沒有放進練習簿。")
+        imgs.update({k: v for k, v in pack_imgs.items() if k in wanted and isinstance(v, str) and v})
+        mine = extras_desc(pack_meta)
+        if mine:
+            img_notes.append(f"匯出的題庫檔裡另外有作答者在頁面上新增的{mine}（extras、extraGroups），沒有放進練習簿。"
+                             "要收進正式題庫，先用 --extract 取出 extras.json，再照 SKILL.md「把作答者新增的補充題收進題庫」改寫成題庫的題目。")
+    folder_imgs, folder_notes = load_images(args.images, wanted)
+    imgs.update(folder_imgs)
+    img_notes += folder_notes
     if args.images_json:
         extra = read_json(args.images_json, "圖片對照表（--images-json）")
         if not isinstance(extra, dict):

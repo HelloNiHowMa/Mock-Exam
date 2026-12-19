@@ -11,12 +11,21 @@
   2. id="bank-images"：題目用到的圖片，{"圖片代號": "data:image/...;base64,..." 或 "images/檔名.png"}。
   兩個區塊裡都不能出現 </script 這幾個字。
   下面的程式（引擎）不要改，之後有更新時才能直接換新版。
-  引擎版本：2026-12-15c（題庫的設定值和易混淆組，頁面和 build.py 的判斷對齊。題庫格式的規格寫清楚，作答紀錄沒有變。
+  引擎版本：2026-12-20（主頁新增「匯出題庫」。題庫格式多一個選用設定 config.bankExport；作答紀錄的格式沒有變。
+  1. 主頁最下方「備份作答紀錄」旁邊多一個「匯出題庫」：把這份練習簿的兩個資料區塊（題庫、圖片）存成一個 JSON 檔
+  （<config.id>-bank-YYYYMMDD.json，format: "mock-exam-bank"，formatVersion: 1），可以下載或複製到剪貼簿，能不能下載的規則和備份作答紀錄相同。
+  題庫和圖片是另外從資料區塊讀的原文（bxData），不是 loadBank 整理過的版本：和產生練習簿時用的 bank.json 一模一樣，
+  格式有錯而沒出現在頁面上的題目也照樣帶出去。build.py 的 --bank 和 --extract 都能直接讀這個檔。
+  2. 這位作答者在頁面上新增（或從題目匯入收件匣併進來）的補充題和自訂題組，可以勾選一併匯出（有補充題時預設勾選），
+  照作答紀錄裡的格式放在 extras、extraGroups，刪掉的不帶，也不併進 bank：要不要收進正式題庫由維護的人決定。不含作答紀錄和 AI 解析。
+  3. config.bankExport 是 false 時不顯示這個按鈕。題庫本來就寫在 HTML 裡，這只是不顯示按鈕，不是保護。
+  不是 true、false 時頁面提醒、當成 true；build.py 當成錯誤。）
+  上一版 2026-12-15c：題庫的設定值和易混淆組，頁面和 build.py 的判斷對齊。題庫格式的規格寫清楚，作答紀錄沒有變。
   1. config.passLine、config.pace 的規格是範圍內的整數（1 到 100、10 到 600），沒寫才用預設值 80、60（loadBank 的 intCfg）。
   題庫寫錯時照舊盡量採用（寫成文字的數字換成數字，範圍內的小數四捨五入），否則改用預設值；兩種都在頁面上方的「題庫有…個提醒」列出。
   以前沒有任何提醒，0.4 會四捨五入成 0（人人及格）、true 會當成 1，現在都改用預設值。build.py 直接當成錯誤。
   2. 易混淆組的 qs 同一題寫兩次只算一次並提醒（以前會算兩次，一組只有一題也能出現）；不是題號的項目提醒時寫出原本的值。）
-  上一版 2026-12-15b：統一成績和複習規則，規則經維護者確認。題庫格式沒有變；作答紀錄的格式向下相容。
+  更早 2026-12-15b：統一成績和複習規則，規則經維護者確認。題庫格式沒有變；作答紀錄的格式向下相容。
   1. 及格判斷：一律照答對比例判斷、不四捨五入（passOf：答對題數至少 needCount 題），一般模擬考、整套模擬考和主頁的「上次」一致；
   以前一般模擬考用四捨五入後的百分比判斷，35/44 會顯示 80% 及格，整套模擬考同樣答法卻不及格。分數顯示到小數兩位（pctText，例如 79.55%）。
   config.passCount 只決定成績頁要不要寫「這回要答對 N 題」（整套模擬考一律寫），不再改變判斷方式。
@@ -1553,6 +1562,9 @@ function loadBank(){
   /* 填空題預設分不分大小寫：exact（要相同）或 nocase（不分，預設）。題目自己的 cmp 優先。格式不對時提醒，用預設值。 */
   if (config.fillCmp !== undefined && config.fillCmp !== "exact" && config.fillCmp !== "nocase") notes.push('config.fillCmp 要是 "exact"（大小寫要相同）或 "nocase"（不分大小寫），已改用 "nocase"。');
   config.fillCmp = config.fillCmp === "exact" ? "exact" : "nocase";
+  /* 主頁的「匯出題庫」（引擎版本 2026-12-20 起）：預設顯示，false 時不顯示。格式不對時提醒，當成 true。 */
+  if (config.bankExport !== undefined && typeof config.bankExport !== "boolean") notes.push("config.bankExport（主頁的「匯出題庫」按鈕）要是 true 或 false（不加引號），這次當成 true，照常顯示。");
+  config.bankExport = config.bankExport !== false;
   if (!isObj(bank.config)) errors.push("缺少 config 設定。");
   if (!/^[a-z0-9][a-z0-9-]{1,39}$/.test(String(config.id || ""))){
     errors.push(`config.id「${config.id || ""}」要用 2 到 40 個小寫英文、數字或連字號，例如 "fw-upgrade-101"。目前暫用 "workbook"；不同練習簿放在同一個網站時會共用作答紀錄。`);
@@ -2567,7 +2579,7 @@ function startFull(k){
 }
 const KEY = SK.local;
 /* 和最上方說明的「引擎版本」一致，寫進匯出的備份檔。scripts/package_skill.py 會檢查兩邊有沒有對上。 */
-const ENGINE_VERSION = "2026-12-15c";
+const ENGINE_VERSION = "2026-12-20";
 /* 主頁最下方的「檢查新版」：按下才連 GitHub，讀 main 分支 repo 根目錄的 VERSION（還沒有時改讀範本最上方的引擎版本）。
    連不到（離線、逾時，或 Claude artifact 不能連外）就給連結讓使用者自己看。引擎版本是日期加一個可有可無的小寫字母，直接比字串排先後。 */
 const ENGINE_REPO = "https://github.com/HelloNiHowMa/Mock-Exam";
@@ -5285,6 +5297,145 @@ function bkHTML(){
   </section>`;
 }
 
+/* ---------- 匯出題庫（引擎版本 2026-12-20 起） ----------
+   把頁面最上方的兩個資料區塊（題庫、圖片）存成一個 JSON 檔，包一層中繼資料：
+     {format: "mock-exam-bank", formatVersion: 1, engine: 引擎版本, id: config.id, title: config.title, exportedAt: ISO 時間,
+      bank: {...}, images: {...}, extras: [...]（可省略）, extraGroups: [...]（可省略）}
+   bank、images 是資料區塊的原文（bxData），不用 loadBank 整理過的版本：和產生練習簿時用的 bank.json 一模一樣，
+   格式有錯而沒出現在頁面上的題目、storageKeys 這類設定也照樣帶出去。build.py --bank 可以直接讀，--extract 可以拆回 bank.json、images.json。
+   勾選「一併匯出」時，加上 state.extras、state.groups 裡還在的項目（照作答紀錄的格式，依編號排序），不併進 bank。
+   不含作答紀錄（stats、marks、prefs、session）和 AI 解析。下載和複製的退路和備份作答紀錄相同。config.bankExport 是 false 時主頁不顯示按鈕。 */
+const BX_FORMAT = "mock-exam-bank", BX_VERSION = 1;
+const bx = {open: false, extras: true, msg: null, out: ""};
+let bxCache = null;
+/* 讀資料區塊的原文：沒有內容（或還是 __ 開頭的佔位字）時回傳 null，不是合法的 JSON 時回傳 undefined。資料區塊不會變，讀一次就好。 */
+function bxRead(id){
+  const el = document.getElementById(id);
+  const raw = el ? el.textContent.trim() : "";
+  if (!raw || raw.startsWith("__")) return null;
+  try { return JSON.parse(raw); } catch(e){ return undefined; }
+}
+function bxData(){ if (!bxCache) bxCache = {bank: bxRead("bank"), images: bxRead("bank-images")}; return bxCache; }
+/* 回傳 {err: 說明} 或 {bank, images}。圖片區塊沒有內容時當成 {}。 */
+function bxSource(){
+  const {bank, images} = bxData();
+  if (bank === undefined) return {err: "題庫區塊不是合法的 JSON，沒辦法匯出。請先修正頁面最上方列出的錯誤。"};
+  if (!isPlainObj(bank)) return {err: "這份練習簿裡沒有題庫資料，沒辦法匯出。"};
+  if (images === undefined || (images !== null && !isPlainObj(images))) return {err: "圖片區塊不是合法的 JSON 物件，沒辦法匯出。請先修正頁面最上方列出的錯誤。"};
+  return {bank, images: images || {}};
+}
+/* 這位作答者在頁面上新增（或從收件匣併進來）、還沒刪掉的補充題和自訂題組。 */
+function bxUserExtras(){
+  const live = m => Object.keys(m || {}).map(k => m[k]).filter(x => isPlainObj(x) && !x.del);
+  return {
+    extras: live(state.extras).filter(x => Number.isInteger(x.k)).sort((a, b) => a.k - b.k),
+    groups: live(state.groups).filter(g => typeof g.id === "number").sort((a, b) => a.id - b.id)
+  };
+}
+function bxFileName(){ const d = new Date(); return `${CONFIG.id}-bank-${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, "0")}${String(d.getDate()).padStart(2, "0")}.json`; }
+/* 回傳 {err} 或 {text}。 */
+function bxText(){
+  const src = bxSource();
+  if (src.err) return src;
+  const o = {format: BX_FORMAT, formatVersion: BX_VERSION, engine: ENGINE_VERSION, id: CONFIG.id, title: CONFIG.title,
+    exportedAt: new Date().toISOString(), bank: src.bank, images: src.images};
+  if (bx.extras){
+    const u = bxUserExtras();
+    if (u.extras.length) o.extras = u.extras;
+    if (u.groups.length) o.extraGroups = u.groups;
+  }
+  return {text: JSON.stringify(o, null, 1)};
+}
+function bxDone(msg){ bx.msg = msg; render(); bkFocus(msg ? "bx-msg" : "bx-h"); }
+async function bxDownload(){
+  const r = bxText();
+  bx.out = "";
+  if (r.err) return bxDone({ok: false, text: r.err});
+  const name = bxFileName(), text = r.text;
+  if (dlApi){
+    try {
+      await dlApi.save({filename: name, data: text});
+      return bxDone({ok: true, text: `已下載 ${name}（${bkSize(text)}）。`});
+    } catch(e){
+      const code = e && e.code;
+      if (code === "unavailable" || code === "not_granted" || code === "capability_disabled" || code === "capability_removed") dlApi = null;
+      if (code === "declined") return bxDone(null);
+      return bxDone({ok: false, text: dlApi ? "下載沒有完成，請再試一次，或改用「複製到剪貼簿」。" : "這裡不能下載檔案，請改用「複製到剪貼簿」。"});
+    }
+  }
+  if (inClaude()) return bxDone({ok: false, text: "這裡不能下載檔案，請改用「複製到剪貼簿」。"});
+  try {
+    const url = URL.createObjectURL(new Blob([text], {type: "application/json"}));
+    const a = document.createElement("a");
+    a.href = url; a.download = name; a.style.display = "none";
+    document.body.appendChild(a); a.click();
+    setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 2000);
+    bxDone({ok: true, text: `已開始下載 ${name}（${bkSize(text)}）。沒有看到檔案的話，請改用「複製到剪貼簿」。`});
+  } catch(e){
+    bxDone({ok: false, text: "下載沒有完成，請改用「複製到剪貼簿」。"});
+  }
+}
+/* 和備份作答紀錄的複製一樣：Clipboard API → execCommand("copy") → 選好內容的唯讀文字框。 */
+async function bxCopy(){
+  const r = bxText();
+  bx.out = "";
+  if (r.err) return bxDone({ok: false, text: r.err});
+  const text = r.text;
+  let ok = false;
+  try { if (navigator.clipboard && navigator.clipboard.writeText){ await navigator.clipboard.writeText(text); ok = true; } } catch(e){}
+  if (!ok){
+    try {
+      const ta = document.createElement("textarea");
+      ta.value = text; ta.setAttribute("readonly", ""); ta.style.position = "fixed"; ta.style.top = "-1000px"; ta.style.opacity = "0";
+      document.body.appendChild(ta); ta.select();
+      ok = document.execCommand("copy");
+      ta.remove();
+    } catch(e){ ok = false; }
+  }
+  bx.out = ok ? "" : text;
+  bx.msg = ok ? {ok: true, text: `已複製（${bkSize(text)}）。貼到記事本存成 .json 檔，就能交給 Claude 或 build.py 使用。`}
+    : {ok: false, text: "這裡不能直接寫入剪貼簿。下面的文字框已經選好整份內容，請按 Ctrl+C（Mac 按 ⌘C；手機長按後選「拷貝」）複製。"};
+  render();
+  if (ok) bkFocus("bx-msg");
+  else { const o = document.getElementById("bx-out"); if (o){ o.focus({preventScroll: true}); o.select(); if (o.scrollIntoView) o.scrollIntoView({block: "nearest"}); } }
+}
+function bxHTML(){
+  const src = bxSource();
+  const msg = bx.msg ? `<p class="${bx.msg.ok ? "flash" : "errs"}" id="bx-msg" role="${bx.msg.ok ? "status" : "alert"}" tabindex="-1">${esc(bx.msg.text)}</p>` : "";
+  const bank = src.bank || {}, images = src.images || {};
+  const list = k => Array.isArray(bank[k]) ? bank[k] : [];
+  const nVoid = list("questions").filter(q => isPlainObj(q) && q.void === true).length;
+  const imgKeys = Object.keys(images);
+  const outside = imgKeys.filter(k => typeof images[k] === "string" && !/^data:/i.test(images[k].trim()));
+  const have = [`${list("questions").length} 題${nVoid ? `（含不可作答 ${nVoid} 題）` : ""}`,
+    list("abbr").length ? `縮寫題 ${list("abbr").length} 個` : "", list("groups").length ? `易混淆題組 ${list("groups").length} 組` : "",
+    list("cases").length ? `情境題組 ${list("cases").length} 組` : "", list("chapters").length ? `章節 ${list("chapters").length} 章` : "",
+    list("sets").length ? `卷別 ${list("sets").length} 卷` : "", imgKeys.length ? `圖片 ${imgKeys.length} 張` : ""].filter(Boolean);
+  const u = bxUserExtras();
+  const mine = [u.extras.length ? `補充題 ${u.extras.length} 題` : "", u.groups.length ? `自訂題組 ${u.groups.length} 組` : ""].filter(Boolean).join("和");
+  const canDl = bkCanDownload();
+  return `<section class="backup" id="bankx" aria-labelledby="bx-h">
+    <div>
+      <h3 id="bx-h" tabindex="-1">匯出題庫</h3>
+      <p class="note">把這份練習簿目前的題庫存成一個 JSON 檔：設定、題目、縮寫題、易混淆題組、情境題組、章節、卷別和圖片，和產生這份練習簿時用的題庫一模一樣。要修改、擴充題庫，或搬到別的平台重新產生練習簿時，交給 Claude 的 mock-exam-workbook skill 或 scripts/build.py 都能直接讀。檔案裡沒有作答紀錄，作答紀錄請用「備份作答紀錄」。</p>
+    </div>
+    <div class="bk-part">
+      ${src.err ? `<p class="errs" role="alert">${esc(src.err)}</p>` : `<p class="note">目前題庫有 ${have.join("、")}。</p>`}
+      ${outside.length ? `<p class="note">其中 ${outside.length} 張圖片是另外放的檔案（例如 ${esc(images[outside[0]].trim())}），題庫檔裡只記下路徑，圖片檔要另外保留。</p>` : ""}
+      ${mine ? `<label class="chk"><input type="checkbox" data-bxextra ${bx.extras ? "checked" : ""}>一併匯出我在頁面上新增的${mine}</label>
+      <p class="note">它們放在檔案裡另外的欄位（${[u.extras.length ? "extras" : "", u.groups.length ? "extraGroups" : ""].filter(Boolean).join("、")}），不會混進題庫；要不要收進正式題庫，由維護練習簿的人決定。</p>` : ""}
+      ${remote.mode === "connecting" ? `<p class="note" id="bx-wait">還在讀取帳號裡的紀錄，你在頁面上新增的補充題可能還沒到齊；要一起匯出的話，稍等這行消失再匯出。</p>` : ""}
+      ${src.err ? "" : `<div class="row">
+        ${canDl ? `<button class="btn ghost" data-act="bx-dl">下載題庫檔（JSON）</button>` : ""}
+        <button class="btn ghost" data-act="bx-copy">複製到剪貼簿</button>
+      </div>
+      ${canDl ? "" : `<p class="note">這裡不能直接下載檔案。請按「複製到剪貼簿」，再貼到記事本存成 .json 檔。</p>`}`}
+      ${msg}
+      ${bx.out ? `<textarea id="bx-out" class="bk-text" rows="6" readonly aria-label="題庫內容（JSON），請全選後複製">${esc(bx.out)}</textarea>` : ""}
+    </div>
+  </section>`;
+}
+
 function renderHome(){
   const p = pools();
   if (scope === "review" && !p.review.length) scope = "all";
@@ -5688,10 +5839,12 @@ function renderHome(){
     <p class="sync" id="sync">${syncHTML()}</p>
     <div class="foot-act">
       <button class="btn text" data-act="bk-toggle" aria-expanded="${bk.open}">${bk.open ? "收起備份作答紀錄" : "備份作答紀錄"}</button>
+      ${CONFIG.bankExport ? `<button class="btn text" data-act="bx-toggle" aria-expanded="${bx.open}">${bx.open ? "收起匯出題庫" : "匯出題庫"}</button>` : ""}
       <button class="btn text danger" data-act="reset">${resetArmed ? "再按一次確認清除" : "清除所有進度"}</button>
     </div>
   </footer>
   ${bk.open ? bkHTML() : ""}
+  ${bx.open && CONFIG.bankExport ? bxHTML() : ""}
   ${verHTML()}${CONFIG.notice ? `<p class="ack">${esc(CONFIG.notice)}</p>` : ""}`;
 }
 
@@ -6064,6 +6217,7 @@ $app.addEventListener("input", e => {
 $app.addEventListener("change", e => {
   const t = e.target;
   if (t && t.dataset && t.dataset.bkfile !== undefined){ const f = t.files && t.files[0]; if (f) bkReadFile(f); return; }
+  if (t && t.dataset && t.dataset.bxextra !== undefined){ bx.extras = t.checked; bx.msg = null; bx.out = ""; render(); const el = document.querySelector("[data-bxextra]"); if (el) el.focus(); return; }
   if (t && t.dataset && t.dataset.bexp){ if (browse){ browse.showE = t.checked; render(); const el = document.querySelector("[data-bexp]"); if (el) el.focus(); } return; }
   if (t && t.dataset && t.dataset.skipm){ setPref("skipMastered", t.checked); render(); const el = document.querySelector("[data-skipm]"); if (el) el.focus(); return; }
   if (t && t.dataset && t.dataset.chsel !== undefined){
@@ -6231,6 +6385,16 @@ $app.addEventListener("click", e => {
     const sec = document.getElementById("backup"); if (sec && sec.scrollIntoView) sec.scrollIntoView({block: "nearest"});
     return;
   }
+  if (act === "bx-toggle"){
+    bx.open = !bx.open;
+    if (!bx.open){ bx.msg = null; bx.out = ""; }
+    render();
+    const t = document.querySelector(`[data-act="bx-toggle"]`); if (t) t.focus();
+    const sec = document.getElementById("bankx"); if (sec && sec.scrollIntoView) sec.scrollIntoView({block: "nearest"});
+    return;
+  }
+  if (act === "bx-dl"){ bxDownload(); return; }
+  if (act === "bx-copy"){ bxCopy(); return; }
   if (act === "bk-dl"){ bkDownload(); return; }
   /* 寫不進瀏覽器時的提醒（saveWarnHTML）：重試儲存，或回主頁打開備份區匯出。 */
   if (act === "save-retry"){
@@ -6463,7 +6627,7 @@ showBankIssues();
 render();
 initRemote();
 if (window.claude && typeof window.claude.use === "function"){
-  window.claude.use("downloads").then(x => { dlApi = x || null; if (view === "print" || (view === "home" && bk.open)) render(); }).catch(() => {});
+  window.claude.use("downloads").then(x => { dlApi = x || null; if (view === "print" || (view === "home" && (bk.open || bx.open))) render(); }).catch(() => {});
   window.claude.use("sample").then(x => { sampleApi = x || null; if (view === "edit") render(); }).catch(() => {});
 }
 
