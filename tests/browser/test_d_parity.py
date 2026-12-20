@@ -17,6 +17,8 @@ import pytest
 from conftest import FIX, ROOT, TEMPLATE
 
 BUILD = ROOT / "scripts" / "build.py"
+# 頁面會改用預設值的設定：(欄位, 預設值)。bankExport 寫錯時頁面當成 true（引擎版本 2026-12-20 起）。
+CFG_DEFAULTS = (("passLine", 80), ("pace", 60), ("bankExport", True))
 
 
 def three(**cfg):
@@ -56,6 +58,10 @@ CRAFTED = {
     "pace-9": three(pace=9),
     "pace-10.5": three(pace=10.5),
     "pace-600": three(pace=600),
+    "bankexport-false": three(bankExport=False),
+    "bankexport-true": three(bankExport=True),
+    "bankexport-string": three(bankExport="no"),
+    "bankexport-zero": three(bankExport=0),
 }
 
 
@@ -84,7 +90,7 @@ def js_load(ctx, path, out, images=None):
     page.wait_for_selector("h1")
     res = page.evaluate("""() => ({
       errors: BANK_LOAD.errors, notes: BANK_LOAD.notes,
-      config: {passLine: BANK_LOAD.config.passLine, pace: BANK_LOAD.config.pace},
+      config: {passLine: BANK_LOAD.config.passLine, pace: BANK_LOAD.config.pace, bankExport: BANK_LOAD.config.bankExport},
       qs: BANK_LOAD.questions.map(q => ({n: q.n, a: q.a === undefined ? null : q.a,
             slots: Array.isArray(q.groups) ? q.groups.map(g => g.s.map(x => x.a)) : null})),
       groups: BANK_LOAD.groups.map(g => ({name: g.name, qs: g.qs}))
@@ -108,7 +114,7 @@ def test_build_and_page_agree(ctx, tmp_path, name, bank):
     dropped = [n for n in raw_ns if n not in js_ns]
     raw_groups = bank.get("groups", [])
     cfg = bank.get("config", {})
-    cfg_changed = [k for k, d in (("passLine", 80), ("pace", 60)) if k in cfg and js["config"][k] != cfg[k]]
+    cfg_changed = [k for k, d in CFG_DEFAULTS if k in cfg and js["config"][k] != cfg[k]]
 
     if py_ok:
         assert js["errors"] == [], f"build.py 通過，頁面卻有錯誤：{js['errors']}"
@@ -121,7 +127,7 @@ def test_build_and_page_agree(ctx, tmp_path, name, bank):
                 assert q["slots"] == [[x["a"] for x in g["s"]] for g in raw["groups"]]
         assert [g["qs"] for g in js["groups"]] == [g["qs"] for g in raw_groups], "易混淆組的題號要原封不動"
         assert not cfg_changed, f"build.py 通過，頁面卻改用預設值：{cfg_changed}"
-        for k, d in (("passLine", 80), ("pace", 60)):
+        for k, d in CFG_DEFAULTS:
             assert js["config"][k] == cfg.get(k, d)
     else:
         assert py_errors, "build.py 失敗時要列出錯誤"

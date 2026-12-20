@@ -4,6 +4,8 @@ D1 布林值不能當成選項編號：Python 把 true 當成 1，複選答案 [
    頁面引擎卻把那兩題當成錯誤丟掉，練習簿少題。
 D2 易混淆組的 qs 裡放了陣列或物件時，原本直接印出 Python 的 TypeError；布林值 true 還會被當成第 1 題。
 D3 config.passLine、config.pace 超出範圍原本照樣通過，頁面默默改用 80、60。
+E  練習簿主頁「匯出題庫」存下的檔案（format: "mock-exam-bank"）：--bank、--extract 都能讀；
+   作答紀錄備份、版本太新、壞掉的檔案要給看得懂的說明；config.bankExport 只能是 true、false。
 """
 import json
 import subprocess
@@ -151,3 +153,100 @@ def test_fixture_banks_pass(name):
 def test_example_bank_passes():
     code, out = run("--bank", ROOT / "assets" / "example-bank.json", "--images", ROOT / "assets" / "example-images", "--check")
     assert code == 0, out
+
+
+# ---------- E：匯出的題庫檔 ----------
+
+def export_of(bank, images=None, **extra):
+    return dict({"format": "mock-exam-bank", "formatVersion": 1, "engine": "2026-12-20", "id": bank["config"]["id"],
+                 "title": bank["config"]["title"], "exportedAt": "2026-12-20T01:02:03.000Z", "bank": bank, "images": images or {}}, **extra)
+
+
+@pytest.mark.parametrize("cfg,ok", [({"bankExport": False}, True), ({"bankExport": True}, True),
+                                    ({"bankExport": "false"}, False), ({"bankExport": 0}, False), ({"bankExport": None}, False)])
+def test_bank_export_must_be_boolean(tmp_path, cfg, ok):
+    code, out = run("--bank", bank_file(tmp_path, base(**cfg)), "--check")
+    if ok:
+        assert code == 0, out
+    else:
+        assert_rejected(code, out, "config.bankExport")
+
+
+def test_export_file_builds_like_the_bank(tmp_path):
+    img = "data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMTAiLz4="
+    b = base()
+    b["questions"][0]["img"] = ["p1"]
+    exp = bank_file(tmp_path, export_of(b, {"p1": img, "unused": img}), "exp.json")
+    out_html = tmp_path / "wb.html"
+    code, out = run("--bank", exp, "--out", out_html)
+    assert code == 0, out
+    assert "讀入練習簿匯出的題庫檔（引擎版本 2026-12-20，2026-12-20T01:02:03.000Z 匯出）" in out
+    assert "匯出的題庫檔裡有 1 張圖沒有被題目用到" in out
+    html = out_html.read_text(encoding="utf-8")
+    assert '"p1": "' + img in html and '"unused"' not in html
+    assert '"format": "mock-exam-bank"' not in html, "包裝不能塞進資料區塊"
+
+
+def test_images_json_overrides_export_images(tmp_path):
+    old, new = "data:image/svg+xml;base64,b2xk", "data:image/svg+xml;base64,bmV3"
+    b = base()
+    b["questions"][0]["img"] = ["p1"]
+    exp = bank_file(tmp_path, export_of(b, {"p1": old}), "exp.json")
+    imgs = bank_file(tmp_path, {"p1": new}, "images.json")
+    out_html = tmp_path / "wb.html"
+    code, out = run("--bank", exp, "--images-json", imgs, "--out", out_html)
+    assert code == 0, out
+    html = out_html.read_text(encoding="utf-8")
+    assert new in html and old not in html
+
+
+def test_extract_export_writes_bank_images_and_extras(tmp_path):
+    b = base()
+    extras = [{"k": 1, "q": "mine", "o": ["a", "b"], "a": 0, "e": "x", "t": 1}]
+    groups = [{"id": 1, "name": "g", "qs": [1, 10001], "t": 2}]
+    exp = bank_file(tmp_path, export_of(b, {"p1": "images/p1.png"}, extras=extras, extraGroups=groups), "exp.json")
+    code, out = run("--extract", exp, "--dump", tmp_path / "d")
+    assert code == 0, out
+    assert "已從匯出的題庫檔（引擎版本 2026-12-20，2026-12-20T01:02:03.000Z 匯出）取出 3 題" in out, out
+    assert "補充題 1 題、自訂題組 1 組" in out
+    assert json.loads((tmp_path / "d" / "bank.json").read_text(encoding="utf-8")) == b
+    assert json.loads((tmp_path / "d" / "images.json").read_text(encoding="utf-8")) == {"p1": "images/p1.png"}
+    assert json.loads((tmp_path / "d" / "extras.json").read_text(encoding="utf-8")) == {"extras": extras, "extraGroups": groups}
+    # 直接拿去產生練習簿也行，但補充題不放進練習簿，要提醒
+    code, out = run("--bank", exp, "--out", tmp_path / "wb.html")
+    assert code == 0 and "補充題 1 題、自訂題組 1 組（extras、extraGroups），沒有放進練習簿" in out, out
+
+
+def test_extract_export_without_extras_writes_no_extras_file(tmp_path):
+    exp = bank_file(tmp_path, export_of(base()), "exp.json")
+    code, out = run("--extract", exp, "--dump", tmp_path / "d")
+    assert code == 0, out
+    assert not (tmp_path / "d" / "extras.json").exists()
+    assert "補充題" not in out
+
+
+@pytest.mark.parametrize("obj,must", [
+    ({"format": "mock-exam-progress", "formatVersion": 1, "state": {}}, "作答紀錄"),
+    (dict(export_of(base()), formatVersion=2), "比較新版"),
+    (dict(export_of(base()), formatVersion="1"), "formatVersion"),
+    (dict(export_of(base()), bank=[1, 2]), "bank 要是"),
+    (dict(export_of(base()), images=[]), "images 要是"),
+])
+@pytest.mark.parametrize("mode", ["--bank", "--extract"])
+def test_bad_export_files_explained(tmp_path, obj, must, mode):
+    f = bank_file(tmp_path, obj, "f.json")
+    args = ("--bank", f, "--check") if mode == "--bank" else ("--extract", f, "--dump", tmp_path / "d")
+    code, out = run(*args)
+    assert_rejected(code, out, must)
+    assert not (tmp_path / "d").exists(), "看不懂的檔案不能留下半套的輸出"
+
+
+def test_extract_plain_bank_points_to_bank_option(tmp_path):
+    code, out = run("--extract", bank_file(tmp_path, base()), "--dump", tmp_path / "d")
+    assert_rejected(code, out, "已經是題庫 JSON", "--bank")
+    code, out = run("--extract", bank_file(tmp_path, {"hello": 1}, "x.json"), "--dump", tmp_path / "d")
+    assert_rejected(code, out, "mock-exam-bank")
+    bad = tmp_path / "broken.json"
+    bad.write_text('{"format": "mock-exam-bank",', encoding="utf-8")
+    code, out = run("--extract", bad, "--dump", tmp_path / "d")
+    assert_rejected(code, out, "不是合法的 JSON")
