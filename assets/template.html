@@ -11,7 +11,23 @@
   2. id="bank-images"：題目用到的圖片，{"圖片代號": "data:image/...;base64,..." 或 "images/檔名.png"}。
   兩個區塊裡都不能出現 </script 這幾個字。
   下面的程式（引擎）不要改，之後有更新時才能直接換新版。
-  引擎版本：2026-12-20（主頁新增「匯出題庫」。題庫格式多一個選用設定 config.bankExport；作答紀錄的格式沒有變。
+  引擎版本：2026-12-28（作答的人可以自己把題目標成「有爭議，不可作答」，並選擇性寫下理由。題庫格式沒有變；作答紀錄多一個 voids，向下相容。
+  1. 練習的題目頁（作答前在題目下方，作答後在解析裡）、模擬考交卷後的逐題檢討和考前快速瀏覽，多一個「這題有爭議，標為不可作答」。
+  按下後在原地展開表單：理由可寫可不寫（最多 500 個字），按「標為不可作答」才生效，Esc 或「取消」不改任何東西。
+  還沒交卷的模擬考裡沒有這個按鈕；頁面上新增的補充題（可以直接編輯或刪除）和題庫已經標成不可作答的題目也沒有。
+  2. 效果和題庫的 void 相同：題庫地圖灰色刪除線，練習、模擬考、整套模擬考、考我一題、每日一題、複習、快速瀏覽和列印都不出，
+  題數和統計不算；作答紀錄、複習排程和標記不動。點進去是不可作答的畫面，標示「不可作答（自己標的）」、顯示理由，
+  可以「取消標記，恢復作答」或修改理由。題庫地圖的圖例寫出其中幾題是自己標的。
+  3. 存在 state.voids：{"題號": {on, t, note, h}}，取消標記留下 on: false。跟著帳號同步、在備份檔裡，逐筆依 t 合併（匯入預覽列出筆數）；
+  「清除所有進度」不清掉，和補充題一樣。只改這位作答者自己的練習簿，不改題庫：要讓所有人都不出這題，維護的人在題庫加 void、voidNote。
+  4. 這一回裡剛標的題目留在原位（sanitizeSession 只拿掉題庫標的）：練習的成績頁不計分並寫出幾題；模擬考交卷成績不變，
+  調整後的分數扣掉它們、再練不含它們。考我一題裡標了之後「再來一題」照常抽下一題；每日一題作答前標了，主頁會換一題。
+  另一台裝置在模擬考作答中途標了的題目，這一回照常作答、計分（voidShown）。
+  5. 題庫更新後的提醒：標記時存下這題的內容指紋 h（voidFp：題目、選項和正解、項目、答案、解析、所屬情境；和答案無關的順序不算）。
+  題庫更新後指紋對不上時，標記照留、不自動取消，但主頁上方列出這幾題（「這些都仍然保留標記」一次關掉），題庫地圖的格子右上角有藍點，
+  這題的不可作答畫面寫「這題在你標記之後改過」，多一個「仍然保留標記」。改理由或按「仍然保留標記」時指紋換成現在的，不再提醒。
+  較舊的引擎讀得到新存的紀錄，只是不認得 voids；它寫回帳號時不會帶 voids，這版下次同步時會從本機補回去。）
+  上一版 2026-12-20：主頁新增「匯出題庫」。題庫格式多一個選用設定 config.bankExport；作答紀錄的格式沒有變。
   1. 主頁最下方「備份作答紀錄」旁邊多一個「匯出題庫」：把這份練習簿的兩個資料區塊（題庫、圖片）存成一個 JSON 檔
   （<config.id>-bank-YYYYMMDD.json，format: "mock-exam-bank"，formatVersion: 1），可以下載或複製到剪貼簿，能不能下載的規則和備份作答紀錄相同。
   題庫和圖片是另外從資料區塊讀的原文（bxData），不是 loadBank 整理過的版本：和產生練習簿時用的 bank.json 一模一樣，
@@ -20,7 +36,7 @@
   照作答紀錄裡的格式放在 extras、extraGroups，刪掉的不帶，也不併進 bank：要不要收進正式題庫由維護的人決定。不含作答紀錄和 AI 解析。
   3. config.bankExport 是 false 時不顯示這個按鈕。題庫本來就寫在 HTML 裡，這只是不顯示按鈕，不是保護。
   不是 true、false 時頁面提醒、當成 true；build.py 當成錯誤。）
-  上一版 2026-12-15c：題庫的設定值和易混淆組，頁面和 build.py 的判斷對齊。題庫格式的規格寫清楚，作答紀錄沒有變。
+  更早 2026-12-15c：題庫的設定值和易混淆組，頁面和 build.py 的判斷對齊。題庫格式的規格寫清楚，作答紀錄沒有變。
   1. config.passLine、config.pace 的規格是範圍內的整數（1 到 100、10 到 600），沒寫才用預設值 80、60（loadBank 的 intCfg）。
   題庫寫錯時照舊盡量採用（寫成文字的數字換成數字，範圍內的小數四捨五入），否則改用預設值；兩種都在頁面上方的「題庫有…個提醒」列出。
   以前沒有任何提醒，0.4 會四捨五入成 0（人人及格）、true 會當成 1，現在都改用預設值。build.py 直接當成錯誤。
@@ -1422,6 +1438,21 @@ header.top{margin-bottom:26px}
 .fb.void{margin-top:0;border-left-color:var(--muted);background:var(--surface)}
 .fb.void p + p{margin-top:.5em}
 .voidcard{margin-top:18px}
+.voidask{margin-top:14px}
+.voidform{margin-top:14px;padding:14px 16px;border:1.5px dashed var(--muted);border-radius:10px;background:var(--surface);color:var(--ink)}
+.fb.void .voidform{margin-top:10px}
+.voidform h4{margin:0 0 .4em;font-size:.98rem}
+.voidform .note{margin:0 0 .6em}
+.voidform .vf-note{width:100%;min-height:4.5em;resize:vertical;font-family:inherit;font-size:.95rem;line-height:1.55}
+.voidform .fhint{margin:.35em 0 .6em}
+.voidacts{margin-top:.6em;gap:8px 14px;align-items:center}
+.fb.bvoid{margin:0 0 14px}
+.cell.s-ustale,.chip.s-ustale{position:relative}
+.resume.vstale{border-left-color:var(--focus)}
+.cell.s-ustale::after,.chip.s-ustale::after{content:"";position:absolute;top:3px;right:3px;width:7px;height:7px;border-radius:50%;background:var(--focus)}
+.vstale-note{border-left:3px solid var(--focus);padding:.35em .7em;background:var(--bg);border-radius:4px}
+.vstale .vstale-list{margin:8px 0 2px;gap:6px 8px}
+.vstale .vstale-list .btn{padding:.3em .8em;font-size:.9rem}
 /* 情境題組：作答畫面上方的情境、題庫地圖和模擬考導覽的色條、快速瀏覽和列印。沒有 cases 的練習簿用不到這些樣式。 */
 :root{--casec:#0c8599;--casec2:#66758a}
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--casec:#3bc9db;--casec2:#a5b2c5}}
@@ -1956,9 +1987,9 @@ function rebuildQ(){
       : {n: EXTRA_BASE + x.k, k: x.k, type: "mcq", q: x.q, o: x.o.slice(), a: x.a, e: x.e || "", flag: !!x.flag,
          from: Number.isInteger(x.from) && QN.has(x.from) ? x.from : null});
   ALLQ = Q.concat(EXTRA, typeof ABBR !== "undefined" ? ABBR : []);
-  TOTAL = ALLQ.filter(q => !q.void).length;   // 可以作答的題數，不含不可作答的題目
   Object.keys(byN).forEach(key => { delete byN[key]; });
   ALLQ.forEach(q => { byN[q.n] = q; });
+  TOTAL = ALLQ.filter(q => !isVoid(q.n)).length;   // 可以作答的題數，不含不可作答的題目（題庫標的和自己標的）
   rebuildSec();
 }
 function sanitizeSession(){
@@ -1966,9 +1997,10 @@ function sanitizeSession(){
   /* 開始時間不晚於清除進度的那一回不留（A2）。 */
   if (!sessAfterReset(s, state.resetAt, state.resetAt)){ state.session = null; return; }
   const cur = s.ids[s.i];
-  /* 多題的練習裡混進不可作答的題目時（例如練習存檔後題庫才更新）把那些題號去掉；
-     只有一題的練習保留，那是從題庫地圖點進去看答案的那一回。 */
-  const ids = s.ids.filter(n => byN[n] && (s.ids.length === 1 || !isVoid(n)));
+  /* 多題的練習裡混進題庫標成不可作答的題目時（例如練習存檔後題庫才更新）把那些題號去掉；
+     只有一題的練習保留，那是從題庫地圖點進去看答案的那一回。
+     自己標的不去掉：通常是在這一回裡剛標的，留在原位顯示不可作答的畫面（可以取消標記），交卷成績也不會因為少一題而變。 */
+  const ids = s.ids.filter(n => byN[n] && (s.ids.length === 1 || !bankVoid(n)));
   if (!ids.length){ state.session = null; return; }
   if (ids.length !== s.ids.length){
     let i = ids.indexOf(cur); if (i < 0) i = Math.min(s.i, ids.length - 1);
@@ -2069,7 +2101,7 @@ function reconcileSession(s){
   const cleared = [];
   if (!s.qv || typeof s.qv !== "object") s.qv = {};
   s.ids.forEach(n => {
-    if (!byN[n] || isVoid(n)) return;
+    if (!byN[n] || bankVoid(n)) return;   // 自己標的照樣比對：還沒交卷的模擬考裡它照常作答
     const cur = qvStr(n), old = s.qv[n];
     if (old === cur) return;
     const po = qvParse(old), pc = qvParse(cur);
@@ -2216,8 +2248,49 @@ const ABBR = BANK_LOAD.abbr.map((r, j) => Object.assign({n: ABBR_BASE + j + 1, t
 /* ---------- 不可作答的題目 ----------
    題庫裡的題目或縮寫題標了 "void": true：題目留在題庫，題庫地圖以灰色刪除線顯示，點進去只看答案和問題說明。
    所有出題來源、題數和統計都用 isVoid 排除；state 裡這題的作答紀錄、複習排程和標記一律不動，拿掉 void 就全部回來。
-   頁面上新增的補充題（state.extras）不會有這個欄位。 */
-function isVoid(n){ const q = byN[n]; return !!(q && q.void === true); }
+   頁面上新增的補充題（state.extras）不會有這個欄位。
+   自己標的（引擎版本 2026-12-28 起）：作答的人在題目頁按「這題有爭議，標為不可作答」，可以選擇寫下理由，存在 state.voids：
+     {"題號": {on: true 或 false, t: 時間, note: 理由（最多 VOID_NOTE_MAX 個字，可以是空字串）}}
+   取消標記留下 on: false（和 marks 一樣，其他裝置同步時才不會又標回去），理由留著，再標一次時預先填好。
+   跟著帳號同步、在備份檔裡，逐筆依 t 合併；「清除所有進度」不清掉，和補充題一樣（這是對題目的判斷，不是作答進度）。
+   效果和題庫的 void 相同（isVoid 兩種都算），只是只改這位作答者自己的練習簿，不改題庫。
+   只能標題庫的題目（1 到 9998）和縮寫題：頁面上新增的補充題可以直接編輯或刪除；題庫已經標成不可作答的題目不用再標。
+   還沒交卷的模擬考裡不能標，交卷後檢討時可以；另一台裝置在作答中途標了的題目，這一回照常作答、計分（voidShown）。 */
+const VOID_NOTE_MAX = 500;
+function bankVoid(n){ const q = byN[n]; return !!(q && q.void === true); }
+function userVoidRec(n){ const v = byN[n] && !isUserExtra(n) && state.voids ? state.voids[n] : null; return v && v.on === true ? v : null; }
+function userVoid(n){ return !!userVoidRec(n); }
+function userVoidNote(n){ const v = userVoidRec(n); return v && typeof v.note === "string" ? v.note.trim() : ""; }
+function canUserVoid(n){ return !!byN[n] && !isUserExtra(n) && !bankVoid(n); }
+function isVoid(n){ return bankVoid(n) || userVoid(n); }
+/* 這一回裡要不要用不可作答的畫面顯示這題：題庫標的一律是；自己標的在還沒交卷的模擬考裡不算，那一回開始時題目還能作答。 */
+function voidShown(s, n){ return bankVoid(n) || (userVoid(n) && !(s && s.exam && !s.submitted)); }
+/* 標記之後題目改過沒有：標記（和改理由、按「仍然保留標記」）時把這題的內容指紋存在 h。題庫更新後指紋對不上，
+   標記照留（不自動取消，提供者可能只改了錯字），但主頁、題庫地圖和這題的不可作答畫面都提醒，讓作答的人自己決定要不要恢復作答。
+   指紋算題型、題目、題幹區塊、附圖、選項（含選項圖片、哪幾個是正解、逐選項解析）、排序的項目、配對、分類的分組和正解、
+   填空和縮寫題的答案（含也接受的寫法、大小寫規則、縮寫題的分類）、解析、解析附圖和所屬情境。
+   和答案無關的順序不算：單選、複選的選項，配對的組，分類的項目換了順序都不提醒（作答時本來就打亂）；排序題的項目順序就是答案，算。
+   不算章節、卷別、學習目標、爭議題這些不改題目內容的欄位。算法改了的話，已存的 h 會對不上、誤提醒一次，所以不要隨意改。 */
+function voidFp(n){
+  const q = byN[n]; if (!q) return "";
+  const cs = caseOf(n);
+  const sorted = a => a.map(x => JSON.stringify(x)).sort();
+  const t = q.type || "mcq";
+  let body = null;
+  if (t === "mcq" || t === "multi"){
+    const ok = i => t === "multi" ? Array.isArray(q.a) && q.a.includes(i) : q.a === i;
+    body = sorted((q.o || []).map((o, i) => [o, Array.isArray(q.oimg) ? q.oimg[i] || null : null, ok(i), Array.isArray(q.oe) ? q.oe[i] || "" : ""]));
+  } else if (t === "order") body = (q.items || []).slice();
+  else if (t === "match") body = sorted(q.pairs || []);
+  else if (t === "cls"){
+    const items = q.items || [], it = a => typeof a === "number" ? (items[a] === undefined ? null : items[a]) : Array.isArray(a) ? a.map(it) : a === undefined ? null : a;
+    body = [sorted(items), (q.groups || []).map(g => [g.t || "", (g.s || []).map(x => [x.l || "", it(x.a)])])];
+  } else if (t === "fill" || t === "abbr") body = [q.ans || "", sorted(q.alts || []), t === "fill" ? q.cmp || "" : q.cat || ""];
+  else body = [q.img || null, q.ans || null];   // 看圖自評的拖拉題（題庫不會有）
+  return qvHash(JSON.stringify([t, q.q || "", q.blk || null, q.img || null, body, q.e || "", q.eimg || null, cs ? [cs.title || "", cs.text || "", cs.img || null] : null]));
+}
+/* 自己標的、而且標記之後題目改過。題庫也標了不可作答的不提醒（以題庫為準）；沒有 h 的紀錄看不出來，不提醒。 */
+function userVoidStale(n){ const v = userVoidRec(n); return !!(v && !bankVoid(n) && typeof v.h === "string" && v.h !== voidFp(n)); }
 function isAbbr(n){ const q = byN[n]; return !!(q && q.type === "abbr"); }
 function isUserExtra(n){ return n > EXTRA_BASE && n < ABBR_BASE; }
 const STOPW = new Set(["and","of","the","a","an","for","to","in","on"]);
@@ -2310,9 +2383,9 @@ function typeOk(n){ if (typeFilter === "all") return true; const t = qType(n); r
 function syncTypeFilter(){
   const v = pref("qtype");
   let t = v === "abbr" || v === "drag" || v === "fill" || v === "all" ? v : "mcq";
-  if (t === "abbr" && !ALLQ.some(q => q.type === "abbr" && !q.void)) t = "mcq";
-  if (t === "drag" && !ALLQ.some(q => qType(q.n) === "drag" && !q.void)) t = "mcq";
-  if (t === "fill" && !ALLQ.some(q => q.type === "fill" && !q.void)) t = "mcq";
+  if (t === "abbr" && !ALLQ.some(q => q.type === "abbr" && !isVoid(q.n))) t = "mcq";
+  if (t === "drag" && !ALLQ.some(q => qType(q.n) === "drag" && !isVoid(q.n))) t = "mcq";
+  if (t === "fill" && !ALLQ.some(q => q.type === "fill" && !isVoid(q.n))) t = "mcq";
   typeFilter = t;
 }
 /* ---------- 章節 ----------
@@ -2329,7 +2402,7 @@ CHAPTERS.forEach(c => { CH_BY[c.key] = c; });
 let chSel = [];
 function chOf(n){ const q = byN[n]; return q && typeof q.ch === "string" && CH_BY[q.ch] ? q.ch : ""; }
 function chName(k){ return k ? (CH_BY[k] ? CH_BY[k].name : k) : "未標章節"; }
-function chHasNone(){ return ALLQ.some(q => !q.void && !chOf(q.n)); }
+function chHasNone(){ return ALLQ.some(q => !isVoid(q.n) && !chOf(q.n)); }
 function syncChFilter(){
   const v = pref("chapters");
   if (!CHAPTERS.length || !Array.isArray(v)){ chSel = []; return; }
@@ -2380,7 +2453,7 @@ function caseLive(c){ return c.qs.filter(n => byN[n] && !isVoid(n)); }
 /* 扣掉不可作答的題目後還有題目的情境題組；一題都不剩的題組不出現在任何地方。 */
 function usableCases(){ return CASES.filter(c => caseLive(c).length > 0); }
 function caseName(k){ return k ? (CASE_BY[k] ? CASE_BY[k].title : k) : "不屬於情境題組的題目"; }
-function caseHasNone(){ return ALLQ.some(q => !q.void && CASE_OF[q.n] === undefined); }
+function caseHasNone(){ return ALLQ.some(q => !isVoid(q.n) && CASE_OF[q.n] === undefined); }
 function syncCaseFilter(){
   const v = pref("cases");
   if (!CASES.length || !Array.isArray(v)){ caseSel = []; return; }
@@ -2551,7 +2624,7 @@ function badgeHTML(b){ return b ? `<span class="fu${b === "內建" ? " bi" : ""}
    時間是 config.fullMinutes（沒填時是這一卷的題數乘上 pace 秒）；有 config.extraTime 時可以選加時後的時間。
    選的時間記在 prefs.fullExtra（CTFL 客製版存在 prefs.fullMin：選的分鐘數比 fullMinutes 多就當成加時），
    每一卷上次的成績記在 prefs.fullRes：{卷別 id: {r: 答對, n: 題數, t: 時間, x: 有加時}}。這兩項跟著帳號同步。 */
-function fullIds(k){ return Q.filter(q => q.set === k && !q.add && !q.void).map(q => q.n); }
+function fullIds(k){ return Q.filter(q => q.set === k && !q.add && !isVoid(q.n)).map(q => q.n); }
 const FULL_SETS = SETS.filter(c => fullIds(c.key).length);
 function fullBaseMs(k){ return CONFIG.fullMinutes ? CONFIG.fullMinutes * 60000 : fullIds(k).length * CONFIG.pace * 1000; }
 function fullExtraOn(){
@@ -2579,7 +2652,7 @@ function startFull(k){
 }
 const KEY = SK.local;
 /* 和最上方說明的「引擎版本」一致，寫進匯出的備份檔。scripts/package_skill.py 會檢查兩邊有沒有對上。 */
-const ENGINE_VERSION = "2026-12-20";
+const ENGINE_VERSION = "2026-12-28";
 /* 主頁最下方的「檢查新版」：按下才連 GitHub，讀 main 分支 repo 根目錄的 VERSION（還沒有時改讀範本最上方的引擎版本）。
    連不到（離線、逾時，或 Claude artifact 不能連外）就給連結讓使用者自己看。引擎版本是日期加一個可有可無的小寫字母，直接比字串排先後。 */
 const ENGINE_REPO = "https://github.com/HelloNiHowMa/Mock-Exam";
@@ -2589,7 +2662,7 @@ const engineVer = {st: "idle", latest: ""};   // st：idle、checking、same、n
 const STATUS_LABEL = {new:"未作答", red:"答錯待複習", amber:"複習中", green:"已掌握", master:"熟練"};
 
 const PREF_DEFAULTS = {recall:true, timerMode:"off", pace:CONFIG.pace, examMode:false, skipMastered:true, examTypes:{mcq:true, multi:true, cls:true, abbr:false, drag:true, fill:true}, statRows:{orig:true, extra:false, abbr:false, sum:false}, caseWhole:true};
-function blankState(){ return {v:1, stats:{}, marks:{}, extras:{}, groups:{}, resetAt:0, prefs:{recall:true, t:0}, session:null, updatedAt:0}; }
+function blankState(){ return {v:1, stats:{}, marks:{}, extras:{}, groups:{}, voids:{}, resetAt:0, prefs:{recall:true, t:0}, session:null, updatedAt:0}; }
 function pref(k){ return state.prefs && state.prefs[k] !== undefined ? state.prefs[k] : PREF_DEFAULTS[k]; }
 /* 倒計時的每題秒數。config.extraTime 有填時多一個「非母語加時」選項：pace 乘上 1 + extraTime（取到小數一位，例如 90 秒加 25% 是 112.5 秒）。
    照 known-issues KI-003 舊的替代做法存下來的整數秒（例如 112），和加時選項差不到 1 秒時當成加時選項。沒有 extraTime 時就是 prefs.pace。 */
@@ -2610,6 +2683,7 @@ function normalize(s){
   if (!s.prefs || typeof s.prefs !== "object") s.prefs = {recall:true, t:0};
   if (!s.extras || typeof s.extras !== "object") s.extras = {};
   if (!s.groups || typeof s.groups !== "object") s.groups = {};
+  if (!s.voids || typeof s.voids !== "object" || Array.isArray(s.voids)) s.voids = {};   // 自己標的不可作答（引擎版本 2026-12-28 起）
   return s;
 }
 function loadLocal(){
@@ -2924,7 +2998,7 @@ function mergeMaps(a, b, resetAt){
    題號已經是這個引擎的編法，所以照樣讀、不換號，寫回時保留 2（CTFL 客製版看到 2 就不會再換一次號）。 */
 function stateV(){ return state.v === 2 ? 2 : 1; }
 function body(){
-  return JSON.parse(JSON.stringify({v:stateV(), stats: state.stats, marks: state.marks, resetAt: state.resetAt, prefs: state.prefs, extras: state.extras, groups: state.groups, session: state.session || null, updatedAt: state.updatedAt}));
+  return JSON.parse(JSON.stringify({v:stateV(), stats: state.stats, marks: state.marks, resetAt: state.resetAt, prefs: state.prefs, extras: state.extras, groups: state.groups, voids: state.voids || {}, session: state.session || null, updatedAt: state.updatedAt}));
 }
 /* ---------- 「清除所有進度」之前的資料不再回來（A2） ----------
    resetAt 是墓碑：早於它或和它同一毫秒的作答紀錄、標記、設定和那一回練習，不論從匯入、帳號同步、
@@ -2952,9 +3026,11 @@ function sessAfterReset(s, resetAt, known){
   return (known || 0) >= resetAt;
 }
 function mergeRemote(r, adoptNewerSession){
-  const before = JSON.stringify([state.stats, state.marks, state.prefs, state.extras, state.groups]);
+  const before = JSON.stringify([state.stats, state.marks, state.prefs, state.extras, state.groups, state.voids]);
   state.extras = clone(mergeMaps(state.extras || {}, r.extras || {}, 0));
   state.groups = clone(mergeMaps(state.groups || {}, r.groups || {}, 0));
+  /* 自己標的不可作答：和補充題一樣不看清除時間（清除所有進度不清掉它）。較舊的引擎寫回帳號時不會帶 voids，這裡的照留，下次上傳再補回去。 */
+  state.voids = clone(mergeMaps(state.voids || {}, isPlainObj(r.voids) ? r.voids : {}, 0));
   const resetAt = Math.max(state.resetAt || 0, typeof r.resetAt === "number" ? r.resetAt : 0);
   state.prefs = mergePrefs(state.prefs, r.prefs, resetAt);
   const rTime = typeof r.updatedAt === "number" ? r.updatedAt : 0;
@@ -2972,7 +3048,7 @@ function mergeRemote(r, adoptNewerSession){
   state.resetAt = resetAt;
   state.updatedAt = Math.max(state.updatedAt, rTime);
   if (r.v === 2) state.v = 2;
-  const changed = before !== JSON.stringify([state.stats, state.marks, state.prefs, state.extras, state.groups]) || sessionChanged;
+  const changed = before !== JSON.stringify([state.stats, state.marks, state.prefs, state.extras, state.groups, state.voids]) || sessionChanged;
   if (changed){ rebuildQ(); sanitizeSession(); }
   return {changed, sessionChanged};
 }
@@ -2986,8 +3062,8 @@ async function pull(){
       saveLocal();
       if (res.sessionChanged && view !== "home") view = "home";
       if (res.changed) render();
-      const rb = JSON.stringify([r.stats || {}, r.marks || {}, r.resetAt || 0, r.prefs || null, r.extras || {}, r.groups || {}]);
-      const lb = JSON.stringify([state.stats, state.marks, state.resetAt, state.prefs, state.extras, state.groups]);
+      const rb = JSON.stringify([r.stats || {}, r.marks || {}, r.resetAt || 0, r.prefs || null, r.extras || {}, r.groups || {}, r.voids || {}]);
+      const lb = JSON.stringify([state.stats, state.marks, state.resetAt, state.prefs, state.extras, state.groups, state.voids]);
       if (rb !== lb) scheduleRemote(0);
     } else if (state.updatedAt > 0){
       scheduleRemote(0);
@@ -3052,7 +3128,7 @@ function timerStart(){
   const s = state.session, t = tmr();
   if (!t || t.since || s.done || timerHalted() || view !== "quiz") return;
   const n = currentN();
-  if (n === null || s.answers[n] !== undefined || isVoid(n)) return;
+  if (n === null || s.answers[n] !== undefined || voidShown(s, n)) return;
   t.since = Date.now(); t.sinceN = n;
   updateTimerEl();
 }
@@ -3632,7 +3708,7 @@ function reviewMissHTML(s, n, q){
   const nextLabel = s.i === s.ids.length - 1 ? "看這回結果" : "下一題";
   return `${casePanelHTML(n)}<div class="qhead"><h2 id="qh" tabindex="-1">${esc(qLabel(n))}</h2><span class="src${isUserExtra(n) ? " src-extra" : ""}">${srcName(n)}</span></div>
     ${q.type === "abbr" ? `<p class="qtext">${esc("寫出這個縮寫的英文全名")}</p>` : qStemHTML(q, "qtext", q.q || DRAG_PROMPT[q.type] || "")}
-    <div class="fb bad"><h3 id="fbh" tabindex="-1">沒有作答</h3>${ansHTML}${expHTML(q, s.orders && s.orders[n])}${loTagHTML(q)}</div>
+    <div class="fb bad"><h3 id="fbh" tabindex="-1">沒有作答</h3>${ansHTML}${expHTML(q, s.orders && s.orders[n])}${loTagHTML(q)}${voidAskHTML(n, "quiz")}</div>
     <div class="nextrow">${s.i > 0 ? `<button class="btn ghost" data-act="review-prev">上一題</button>` : ""}<button class="btn primary big" data-act="next">${nextLabel}</button></div>`;
 }
 function moveItem(from, to){
@@ -3892,7 +3968,10 @@ function dailyHomeHTML(){
 }
 function next(){
   const s = state.session; if (!s) return;
-  if (s.ids.length === 1 && isVoid(s.ids[0])){ state.session = null; commit(); view = "home"; render(true); return; }
+  if (s.ids.length === 1 && isVoid(s.ids[0])){
+    if (s.mode === "lucky"){ luckyGo(s.ids[0]); return; }   // 考我一題裡剛標成不可作答：「再來一題」照常抽下一題
+    state.session = null; commit(); view = "home"; render(true); return;
+  }
   if (s.mode === "lucky" && s.ids.length === 1){ luckyGo(s.ids[0]); return; }
   if (s.ids.length === 1){ state.session = null; commit(); view = "home"; render(true); return; }
   if (s.i < s.ids.length - 1){ s.i++; commit(); render(true); timerStart(); return; }
@@ -4919,7 +4998,7 @@ let cfCache = [];
 function confusionList(){
   const map = new Map();
   ALLQ.forEach(q => {
-    if (q.void) return;
+    if (isVoid(q.n)) return;
     if (q.type && q.type !== "mcq" && q.type !== "multi") return;
     const add = oi => {
       const t = q.o[oi]; if (!t) return;
@@ -4996,11 +5075,11 @@ function renderBrowse(){
   <div class="pbar" aria-hidden="true"><span style="width:${Math.round((b.i + 1) / total * 100)}%"></span></div>
   <p class="gtag">考前快速瀏覽：答案直接顯示，不會記錄作答</p>${browseCaseHTML(b, n)}
   <div class="qhead"><h2 id="qh" tabindex="-1">${q.type === "abbr" ? "縮寫題" : esc(qLabel(n))}</h2><span class="src${isUserExtra(n) ? " src-extra" : ""}">${srcName(n)}</span>${tag ? `<span class="src">${tag}</span>` : ""}${q.from ? `<span class="src">變化自${setOf(byN[q.from]) ? esc(qLabel(q.from)) : `第 ${q.from} 題`}</span>` : ""}${boxesHTML(n)}<button class="markbtn" id="markbtn" data-act="b-mark" aria-pressed="${isMarked(n)}"><svg viewBox="0 0 14 16" aria-hidden="true"><path d="M2 1.5h10v13l-5-3.6-5 3.6z"/></svg>${isMarked(n) ? "已標記" : "標記這題"}</button></div>
-  <div class="bcard" id="bcard">
+  ${browseVoidHTML(n)}<div class="bcard" id="bcard">
     ${q.flag ? `<span class="flag">爭議題</span>` : ""}
     ${browseBody(n)}
     ${b.showE && (q.e || oeListHTML(q) || hasMeta(q) || (q.eimg && q.eimg.length)) ? `<div class="bexp">${expHTML(q)}${imgsHTML(q.eimg, "qimg", "解析附圖")}${loTagHTML(q)}</div>` : ""}
-  </div>
+  </div>${voidAskHTML(n, "browse")}
   <div class="nextrow">
     <span class="keys">← → 換題，E 顯示或隱藏解析，M 標記</span>
     <button class="btn ghost" data-act="b-prev" ${b.i === 0 ? "disabled" : ""}>上一題</button>
@@ -5109,6 +5188,7 @@ function bkParse(text){
   r.marks = objs(r.marks);
   r.extras = objs(r.extras, x => Number.isInteger(x.k) && x.k > 0);
   r.groups = objs(r.groups, g => typeof g.id === "number");
+  r.voids = objs(r.voids, v => typeof v.on === "boolean");
   if (!isPlainObj(r.prefs)) r.prefs = {recall: true, t: 0};
   if (typeof r.resetAt !== "number" || !isFinite(r.resetAt)) r.resetAt = 0;
   if (!bkSessionOk(r.session)) r.session = null;
@@ -5130,6 +5210,7 @@ function bkPlan(r, meta){
   const resetAt = Math.max(state.resetAt || 0, r.resetAt || 0);
   const st = bkDiff(state.stats, r.stats, resetAt), mk = bkDiff(state.marks, r.marks, resetAt);
   const ex = bkDiff(state.extras || {}, r.extras, 0), gr = bkDiff(state.groups || {}, r.groups, 0);
+  const vd = bkDiff(state.voids || {}, r.voids || {}, 0);   // 自己標的不可作答：和補充題一樣不看清除時間
   const sameBook = meta.wrapped && meta.id === CONFIG.id;
   /* 設定和那一回練習用和 mergeRemote 同一組函式判斷（A2），預覽寫的就是實際會發生的。 */
   const mp = mergePrefs(state.prefs, r.prefs, resetAt);
@@ -5145,8 +5226,8 @@ function bkPlan(r, meta){
   let qvClr = 0, qvLegacy = false;
   if (sess){ const c = clone(r.session); qvLegacy = !isPlainObj(c.qv); qvClr = reconcileSession(c).length; }
   const newReset = (r.resetAt || 0) > (state.resetAt || 0);
-  const changes = st.add + st.upd + st.lost + mk.add + mk.upd + mk.lost + ex.add + ex.upd + gr.add + gr.upd + (prefsChg ? 1 : 0) + (sess ? 1 : 0) + (localDrop ? 1 : 0) + (newReset ? 1 : 0);
-  return {resetAt, st, mk, ex, gr, sameBook, prefs, prefsDrop, sess, sessOld, localDrop, qvClr, qvLegacy, newReset, changes};
+  const changes = st.add + st.upd + st.lost + mk.add + mk.upd + mk.lost + ex.add + ex.upd + gr.add + gr.upd + vd.add + vd.upd + (prefsChg ? 1 : 0) + (sess ? 1 : 0) + (localDrop ? 1 : 0) + (newReset ? 1 : 0);
+  return {resetAt, st, mk, ex, gr, vd, sameBook, prefs, prefsDrop, sess, sessOld, localDrop, qvClr, qvLegacy, newReset, changes};
 }
 function bkLoad(text, src){
   bk.msg = null; bk.pending = null; bk.out = "";
@@ -5189,11 +5270,13 @@ function bkConfirm(){
     };
     const st = cnt(before.stats, state.stats), mk = cnt(before.marks, state.marks);
     const ex = cnt(before.extras || {}, state.extras || {}), gr = cnt(before.groups || {}, state.groups || {});
+    const vd = cnt(before.voids || {}, state.voids || {});
     const parts = [];
     if (st.add || st.upd) parts.push(`作答紀錄新增 ${st.add} 題、更新 ${st.upd} 題`);
     if (mk.add + mk.upd) parts.push(`標記 ${mk.add + mk.upd} 筆`);
     if (ex.add + ex.upd) parts.push(`補充題 ${ex.add + ex.upd} 筆`);
     if (gr.add + gr.upd) parts.push(`自訂題組 ${gr.add + gr.upd} 筆`);
+    if (vd.add + vd.upd) parts.push(`有爭議、不可作答的標記 ${vd.add + vd.upd} 筆`);
     if (JSON.stringify(before.prefs) !== JSON.stringify(state.prefs)) parts.push("設定改用備份裡較新的");
     if (!before.session && state.session) parts.push("接手備份裡還沒做完的練習" + (qvPending(state.session) ? `（${qvPendingText(state.session).replace(/。$/, "")}）` : ""));
     if (before.session && !state.session) parts.push("這裡在清除進度之前開始的那一回已一併清除");
@@ -5234,6 +5317,7 @@ function bkPreviewHTML(p){
   if (P.mk.add + P.mk.upd) other.push(`標記 ${P.mk.add + P.mk.upd} 筆`);
   if (P.ex.add + P.ex.upd) other.push(`補充題 ${P.ex.add + P.ex.upd} 筆`);
   if (P.gr.add + P.gr.upd) other.push(`自訂題組 ${P.gr.add + P.gr.upd} 筆`);
+  if (P.vd && P.vd.add + P.vd.upd) other.push(`有爭議、不可作答的標記 ${P.vd.add + P.vd.upd} 筆`);
   if (other.length) items.push(`另外會加入或更新：${other.join("、")}。`);
   if (P.prefs) items.push(`設定（題型${CHAPTERS.length ? "、章節" : ""}${CASES.length ? "、情境題組" : ""}、作答方式、計時等）改用備份裡的，因為備份的比較新。`);
   if (P.prefsDrop) items.push(`這裡在 ${bkStamp(P.resetAt)} 清除進度之前存的設定和整套模擬考成績不會保留。`);
@@ -5263,14 +5347,15 @@ function bkHTML(){
   const nStats = Object.keys(state.stats).filter(k => attempts(k) > 0).length;
   const nMarks = Object.keys(state.marks).filter(k => state.marks[k] && state.marks[k].on).length;
   const nEx = Object.keys(state.extras || {}).filter(k => state.extras[k] && !state.extras[k].del).length;
-  const have = [nStats ? `${nStats} 題的作答紀錄` : "", nMarks ? `${nMarks} 題標記` : "", nEx ? `${nEx} 題補充題` : ""].filter(Boolean);
+  const nVd = Object.keys(state.voids || {}).filter(k => state.voids[k] && state.voids[k].on === true).length;
+  const have = [nStats ? `${nStats} 題的作答紀錄` : "", nMarks ? `${nMarks} 題標記` : "", nVd ? `${nVd} 題標成有爭議` : "", nEx ? `${nEx} 題補充題` : ""].filter(Boolean);
   const msg = at => bk.msg && bk.msg.at === at
     ? `<p class="${bk.msg.ok ? "flash" : "errs"}" id="bk-msg" role="${bk.msg.ok ? "status" : "alert"}" tabindex="-1">${esc(bk.msg.text)}</p>` : "";
   const canDl = bkCanDownload();
   return `<section class="backup" id="backup" aria-labelledby="bk-h">
     <div>
       <h3 id="bk-h" tabindex="-1">備份作答紀錄</h3>
-      <p class="note">把這份練習簿的作答紀錄、標記、補充題和設定存成一個 JSON 檔，可以留作備份、搬到另一台裝置，或交給別人分析。${remote.ref ? "目前也會同步到你的 Claude 帳號，備份檔是另外多存一份。" : ""}</p>
+      <p class="note">把這份練習簿的作答紀錄、標記（含標成有爭議的題目和理由）、補充題和設定存成一個 JSON 檔，可以留作備份、搬到另一台裝置，或交給別人分析。${remote.ref ? "目前也會同步到你的 Claude 帳號，備份檔是另外多存一份。" : ""}</p>
     </div>
     <div class="bk-part">
       <h4>匯出</h4>
@@ -5444,12 +5529,13 @@ function renderHome(){
   if (scope === "weak" && !p.weak.length) scope = "all";
   const extraMcq = EXTRA.filter(q => q.type !== "abbr");
   const abbrQs = ALLQ.filter(q => q.type === "abbr");
-  /* 不可作答的題目照樣畫在題庫地圖上（灰色刪除線），但所有題數和統計都只算可以作答的題目（live）。 */
-  const live = q => !q.void;
+  /* 不可作答的題目照樣畫在題庫地圖上（灰色刪除線），但所有題數和統計都只算可以作答的題目（live）。題庫標的和自己標的都算。 */
+  const live = q => !isVoid(q.n);
   const liveQ = ALLQ.filter(live), abbrLive = abbrQs.filter(live);
   const bankA = Q.filter(q => q.n < BANK_B), bankB = Q.filter(q => isBankB(q.n));
   const bankALive = bankA.filter(live), bankBLive = bankB.filter(live);
   const voidCount = ALLQ.length - liveQ.length;
+  const voidMine = ALLQ.filter(q => !bankVoid(q.n) && userVoid(q.n)).length;   // 其中自己標的
   const flagCount = liveQ.filter(q => q.flag).length;
   /* 題型在 render() 開頭由 syncTypeFilter() 讀回；縮寫題或拖拉題沒有可以作答的題目時（按鈕不會出現）已經退回 mcq。 */
   if (typeFilter === "abbr" && !pref("examMode") && srcFilter !== "all") srcFilter = "all";
@@ -5493,10 +5579,12 @@ function renderHome(){
     ? `到期複習：現在有 ${p.due.length} 題到期。`
     : `到期複習：目前沒有到期的題目${nd !== null ? `，下一題 ${fmtDur(nd)}後到期` : ""}。`;
 
+  const voidLabel = q => bankVoid(q.n) ? `${qLabel(q.n)}，題目有問題，不可作答，點一下看答案`
+    : `${qLabel(q.n)}，你標成有爭議、不可作答${userVoidStale(q.n) ? "，標記之後題目改過" : ""}，點一下看答案或取消標記${userVoidNote(q.n) ? `\n理由：${userVoidNote(q.n).length > 60 ? userVoidNote(q.n).slice(0, 60) + "…" : userVoidNote(q.n)}` : ""}`;
   const cell = q => {
-    if (q.void){
-      const vl = `${esc(qLabel(q.n))}，題目有問題，不可作答，點一下看答案`;
-      return `<button class="cell s-void" data-q="${q.n}" aria-label="${vl}" title="${vl}">${dispNum(q.n)}</button>`;
+    if (isVoid(q.n)){
+      const vl = esc(voidLabel(q));
+      return `<button class="cell s-void${bankVoid(q.n) ? "" : " s-uvoid"}${userVoidStale(q.n) ? " s-ustale" : ""}" data-q="${q.n}" aria-label="${vl}" title="${vl}">${dispNum(q.n)}</button>`;
     }
     const st = status(q.n);
     const mk = isMarked(q.n);
@@ -5543,9 +5631,9 @@ function renderHome(){
   const dragCells = extraDrag.map(cell).join("");
   const variantCells = extraVariant.map(cell).join("");
   const chips = abbrQs.map(q => {
-    if (q.void){
-      const vl = esc(`${qLabel(q.n)}，題目有問題，不可作答，點一下看答案`);
-      return `<button class="chip s-void" data-q="${q.n}" aria-label="${vl}" title="${vl}">${esc(q.q)}</button>`;
+    if (isVoid(q.n)){
+      const vl = esc(voidLabel(q));
+      return `<button class="chip s-void${bankVoid(q.n) ? "" : " s-uvoid"}${userVoidStale(q.n) ? " s-ustale" : ""}" data-q="${q.n}" aria-label="${vl}" title="${vl}">${esc(q.q)}</button>`;
     }
     const st = status(q.n);
     const mk = isMarked(q.n);
@@ -5639,7 +5727,7 @@ function renderHome(){
     const bases = FULL_SETS.map(c => fullBaseMs(c.key)), sameT = bases.every(x => x === bases[0]);
     const xOn = fullExtraOn();
     const tTxt = CONFIG.extraTime ? "限時" : sameT ? `限時 ${fmtMinutes(bases[0])}` : `限時依題數計算（每題 ${CONFIG.pace} 秒）`;
-    const addSets = SETS.filter(c => Q.some(q => q.set === c.key && q.add && !q.void));
+    const addSets = SETS.filter(c => Q.some(q => q.set === c.key && q.add && !isVoid(q.n)));
     const note = `照正式考試的規格考一整卷：${same ? `${sizes[0]} 題、` : ""}${tTxt}、交卷後才看答案，${CONFIG.passLine}%${same ? `（${needCount(sizes[0])} 題）` : ""}及格。題目照原卷順序，選項順序會打亂。${addSets.length ? `${addSets.map(c => esc(c.name)).join("、")}的附加題不在整套模擬考裡。` : ""}${CONFIG.fullNote ? esc(CONFIG.fullNote) : ""}`;
     const tLabel = x => sameT ? fmtMinutes(Math.round(bases[0] * (x ? 1 + CONFIG.extraTime : 1))) : `每題 ${Math.round(CONFIG.pace * (x ? 1 + CONFIG.extraTime : 1) * 10) / 10} 秒`;
     const timeField = !CONFIG.extraTime ? "" : `<div class="field">
@@ -5691,7 +5779,7 @@ function renderHome(){
   ${replaceAsk && sess && !sessFin ? replaceAskHTML(sess) : sess ? `<section class="resume" aria-label="${sessFin ? "還沒看結果的練習" : "未完成的練習"}">
     <p>${sessFin ? `上次的練習已經做完，答對 ${sessCnt.filter(n => isRight(n, sess.answers[n])).length} / ${sessCnt.length} 題，還沒看這回的結果。作答紀錄都已經存好了。` : sess.exam ? `上次的模擬考還沒交卷，已作答 ${sess.ids.filter(x => examDone(sess, x)).length} / ${sess.ids.length} 題。` : `上次的練習做到第 ${sess.i + 1} / ${sess.ids.length} 題。`}${qvPendingText(sess)}</p>
     <div class="row">${sessFin ? `<button class="btn primary" data-act="resume-summary">看這回結果</button><button class="btn ghost" data-act="discard">關閉</button>` : `<button class="btn primary" data-act="resume">繼續練習</button><button class="btn ghost" data-act="discard">放棄這回</button>`}</div>
-  </section>` : ""}${fullHTML}
+  </section>` : ""}${voidStaleHTML()}${fullHTML}
   <section aria-labelledby="map-title">
     <div class="map-head">
       <h2 id="map-title">題庫地圖</h2>
@@ -5722,9 +5810,9 @@ function renderHome(){
       <li><span class="sw s-green"></span>已掌握 ${counts.green}</li>
       <li><span class="sw s-master"></span>熟練 ${counts.master}</li>
       <li><span class="sw sw-mark"></span>已標記 ${p.marked.length}</li>
-      ${flagCount ? `<li><span class="sw sw-flag" aria-hidden="true">!</span>爭議題 ${flagCount}</li>` : ""}${voidCount ? `<li><span class="sw s-void"></span>不可作答 ${voidCount}</li>` : ""}${UC.length ? `<li><span class="sw sw-case"></span>情境題組 ${UC.length} 組</li>` : ""}
+      ${flagCount ? `<li><span class="sw sw-flag" aria-hidden="true">!</span>爭議題 ${flagCount}</li>` : ""}${voidCount ? `<li><span class="sw s-void"></span>不可作答 ${voidCount}${voidMine ? `（其中你標的 ${voidMine}）` : ""}</li>` : ""}${UC.length ? `<li><span class="sw sw-case"></span>情境題組 ${UC.length} 組</li>` : ""}
     </ul>
-    <p class="note">題號格顯示每一題的狀態，點任一格可以單獨練那一題。補充題的選擇題、變化題、拖拉題、填空題各有自己的題號。答錯過的題目要連續答對兩次才算掌握。練習時可以標記題目，右上角有三角形的就是標記過的題。${flagCount ? "左上角有紫色驚嘆號、外圈加粗的是爭議題，爭議的地方寫在解析裡。" : ""}${voidCount ? "灰色、畫刪除線的是題目有問題、不可作答的題目，不計入題數和統計，點進去可以看原本的答案和問題說明。" : ""}${UC.length ? "底部有色條的是情境題組的題目，題號相鄰的兩組用不同顏色；題組名稱和題號列在下方「各情境題組的掌握情況」。" : ""}題號旁的五個方框是最近 5 次作答：☑ 答對、☒ 答錯、☐ 還沒作答，由左到右是由早到晚；做超過五次時前面會標出總次數。最近五次全對、複習間隔拉長到 14 天以上，而且連續答對橫跨一週以上的題目算「熟練」。</p>
+    <p class="note">題號格顯示每一題的狀態，點任一格可以單獨練那一題。補充題的選擇題、變化題、拖拉題、填空題各有自己的題號。答錯過的題目要連續答對兩次才算掌握。練習時可以標記題目，右上角有三角形的就是標記過的題。${flagCount ? "左上角有紫色驚嘆號、外圈加粗的是爭議題，爭議的地方寫在解析裡。" : ""}${voidCount ? `灰色、畫刪除線的是題目有問題、不可作答的題目，不計入題數和統計，點進去可以看原本的答案和問題說明。${voidMine ? "你自己標成有爭議的也是這樣顯示，點進去可以取消標記。" : ""}` : ""}題目有爭議時，作答畫面下方可以按「這題有爭議，標為不可作答」，理由可寫可不寫。${UC.length ? "底部有色條的是情境題組的題目，題號相鄰的兩組用不同顏色；題組名稱和題號列在下方「各情境題組的掌握情況」。" : ""}題號旁的五個方框是最近 5 次作答：☑ 答對、☒ 答錯、☐ 還沒作答，由左到右是由早到晚；做超過五次時前面會標出總次數。最近五次全對、複習間隔拉長到 14 天以上，而且連續答對橫跨一週以上的題目算「熟練」。</p>
     ${chTable}${caseTable}
     <div class="row extra-actions">
       <button class="btn ghost" data-act="new-extra">新增補充題</button>
@@ -5891,22 +5979,126 @@ async function verCheck(){
 /* 不可作答的題目：不能作答，直接顯示原本的答案、解析和問題說明。沒有作答元件、標記和 AI 解析，不計時，也不寫入任何紀錄。 */
 /* 作答畫面的題號：有卷別的題目寫「A 卷第 23 題」，其他照原本的「第 N 題」。 */
 function headLabel(n){ return setOf(byN[n]) ? esc(qLabel(n)) : `第 ${dispNum(n)} 題`; }
+/* 題庫標的和自己標的都走這裡（voidShown）。自己標的多顯示理由、「取消標記，恢復作答」和「修改理由」；
+   在多題的練習或交卷後的檢討裡，上一題、下一題照常可以按。 */
 function voidQuizHTML(s, n, q){
-  const nextLabel = s.ids.length === 1 ? "回到總覽" : (s.i === s.ids.length - 1 ? "看這回結果" : "下一題");
+  const bank = bankVoid(n), mine = userVoid(n), note = userVoidNote(n);
+  const nextLabel = s.mode === "lucky" && s.ids.length === 1 ? "再來一題" : s.ids.length === 1 ? "回到總覽" : (s.i === s.ids.length - 1 ? "看這回結果" : "下一題");
   const hasExp = q.e || oeListHTML(q) || hasMeta(q) || (q.eimg && q.eimg.length);
+  const editing = mine && !bank && voidForm && voidForm.n === n && voidForm.where === "quiz";
+  const stale = userVoidStale(n);
+  const minePart = !mine ? "" : bank
+    ? `<p>你也把這題標成了有爭議${note ? `，理由：` : "。"}</p>${note ? `<p class="pre">${esc(note)}</p>` : ""}`
+    : editing ? "" : `${stale ? voidStaleNoteHTML() : ""}${note ? `<p class="pre"><span class="srclbl">你寫的理由</span>${esc(note)}</p>` : `<p>沒有寫理由。</p>`}`;
+  const mineActs = !mine || bank ? "" : editing ? voidFormHTML(n, "quiz") : voidActsHTML(n, "quiz", note, stale);
   return `
   <div class="qbar"><button class="btn text" data-act="quit">結束練習</button><div class="qright"><span class="prog">${s.i + 1} / ${s.ids.length}</span></div></div>
   <div class="pbar" aria-hidden="true"><span style="width:${Math.round((s.i + 1) / s.ids.length * 100)}%"></span></div>${casePanelHTML(n)}
-  <div class="qhead"><h2 id="qh" tabindex="-1">${q.type === "abbr" ? "縮寫題" : headLabel(n)}</h2><span class="src src-void">不可作答</span></div>
-  <div class="fb void" role="note"><h3>這題題目有問題，不列入作答</h3>${q.voidNote && q.voidNote.trim() ? `<p class="pre">${esc(q.voidNote.trim())}</p>` : ""}<p>下面直接顯示原本的答案，僅供參考。這題不會記錄作答，練習、模擬考、考我一題、每日一題和複習都不會出到它。</p></div>
+  <div class="qhead"><h2 id="qh" tabindex="-1">${q.type === "abbr" ? "縮寫題" : headLabel(n)}</h2><span class="src src-void">${bank ? "不可作答" : "不可作答（自己標的）"}</span></div>
+  <div class="fb void" role="note"><h3 id="vh" tabindex="-1">${bank ? "這題題目有問題，不列入作答" : "你把這題標成有爭議，不列入作答"}</h3>${bank && q.voidNote && q.voidNote.trim() ? `<p class="pre">${esc(q.voidNote.trim())}</p>` : ""}${minePart}<p>下面直接顯示原本的答案，僅供參考。這題不會記錄作答，練習、模擬考、考我一題、每日一題和複習都不會出到它。${mine && !bank ? "之前的作答紀錄都還在，取消標記後就會回來。" : ""}</p>${mineActs}</div>
   <div class="bcard voidcard">${browseBody(n)}${hasExp ? `<div class="bexp">${expHTML(q)}${imgsHTML(q.eimg, "qimg", "解析附圖")}${loTagHTML(q)}</div>` : ""}</div>
-  <div class="nextrow"><span class="keys">按 Enter 繼續</span><button class="btn primary big" data-act="next">${nextLabel}</button></div>`;
+  <div class="nextrow"><span class="keys">按 Enter 繼續</span>${s.exam && s.submitted && s.i > 0 ? `<button class="btn ghost" data-act="review-prev">上一題</button>` : ""}${!s.exam && s.ids.length > 1 ? `<button class="btn ghost" data-act="go-prev" ${s.i === 0 ? "disabled" : ""}>上一題</button>` : ""}<button class="btn primary big" data-act="next">${nextLabel}</button></div>`;
+}
+/* ---------- 自己標成有爭議、不可作答：按鈕、理由表單、取消標記（引擎版本 2026-12-28 起） ----------
+   voidForm 是正在填理由的那一題：{n, where: "quiz" 或 "browse", note}。where 分開，練習和快速瀏覽的表單不會互相串到。
+   理由的草稿在 render() 前後保留（背景同步重畫時不會不見）；表單裡按 Esc 等於取消，其他按鍵都只是打字，不觸發作答的快速鍵。 */
+let voidForm = null;
+function voidAskHTML(n, where){
+  if (!canUserVoid(n) || userVoid(n)) return "";
+  if (voidForm && voidForm.n === n && voidForm.where === where) return voidFormHTML(n, where);
+  return `<p class="nextrev voidask"><button class="btn text" data-act="void-open" data-n="${n}" data-where="${where}">這題有爭議，標為不可作答</button></p>`;
+}
+function voidFormHTML(n, where){
+  const edit = userVoid(n), prev = state.voids && state.voids[n];
+  const note = voidForm && typeof voidForm.note === "string" ? voidForm.note : (prev && typeof prev.note === "string" ? prev.note : "");
+  return `<div class="voidform" role="group" aria-labelledby="vf-h">
+    <h4 id="vf-h">${edit ? "修改標成不可作答的理由" : "把這題標為「有爭議，不可作答」"}</h4>
+    ${edit ? "" : `<p class="note">標記後這題不再出現在練習、模擬考、考我一題、每日一題和複習裡，也不計入題數和統計；作答紀錄會留著，之後在題庫地圖點這題就能取消標記。只改你自己的練習簿，不會改到題庫。</p>`}
+    <label class="flabel" for="vf-note">理由（可以不寫）</label>
+    <textarea id="vf-note" class="bk-text vf-note" rows="3" maxlength="${VOID_NOTE_MAX}" data-n="${n}" placeholder="例如：兩個選項都說得通；教材寫的是另一個數字">${esc(note)}</textarea>
+    <p class="fhint">最多 ${VOID_NOTE_MAX} 個字，按 Esc 取消。理由會顯示在這題的不可作答畫面，也在「備份作答紀錄」的檔案裡，可以交給維護題庫的人參考。</p>
+    <div class="row"><button class="btn primary" data-act="void-save" data-n="${n}" data-where="${where}">${edit ? "儲存理由" : "標為不可作答"}</button><button class="btn ghost" data-act="void-cancel" data-n="${n}" data-where="${where}">取消</button></div>
+  </div>`;
+}
+/* 快速瀏覽：自己標過的題目在卡片上方說明，可以取消標記或改理由；還沒標的在卡片下方有按鈕。 */
+function browseVoidHTML(n){
+  if (!userVoid(n)) return "";
+  const note = userVoidNote(n);
+  if (voidForm && voidForm.n === n && voidForm.where === "browse") return `<div class="fb void bvoid" role="note">${voidFormHTML(n, "browse")}</div>`;
+  const stale = userVoidStale(n);
+  return `<div class="fb void bvoid" role="note"><h3 id="vh" tabindex="-1">你把這題標成有爭議，不可作答</h3>${stale ? voidStaleNoteHTML() : ""}${note ? `<p class="pre"><span class="srclbl">你寫的理由</span>${esc(note)}</p>` : ""}<p>練習、模擬考和複習都不會出到它，也不計入題數和統計。</p>
+    ${voidActsHTML(n, "browse", note, stale)}</div>`;
+}
+function voidStaleNoteHTML(){ return `<p class="vstale-note" role="note"><strong>這題在你標記之後改過</strong>（題目、選項、答案或解析有變動），下面是現在的內容。修好了就按「取消標記，恢復作答」；還是有問題的話按「仍然保留標記」，之後不再提醒。</p>`; }
+function voidActsHTML(n, where, note, stale){
+  return `<div class="row voidacts"><button class="btn ghost" data-act="void-undo" data-n="${n}" data-where="${where}">取消標記，恢復作答</button>${stale ? `<button class="btn ghost" data-act="void-keep" data-n="${n}">仍然保留標記</button>` : ""}<button class="btn text" data-act="void-open" data-n="${n}" data-where="${where}">${note ? "修改理由" : "補上理由"}</button></div>`;
+}
+/* 主頁：自己標的題目裡，標記之後改過的那幾題。點題號看現在的內容（不可作答的畫面可以恢復作答），或一次全部保留標記。 */
+function voidStaleHTML(){
+  const list = ALLQ.filter(q => userVoidStale(q.n));
+  if (!list.length) return "";
+  const shown = list.slice(0, 12);
+  return `<section class="resume vstale" id="vstale" aria-labelledby="vstale-h">
+    <p id="vstale-h">你標成有爭議的題目裡，有 ${list.length} 題在標記之後改過，可能已經修好了。點題號看現在的內容，修好了就取消標記；題庫地圖上這幾格右上角有藍點。</p>
+    <div class="row vstale-list">${shown.map(q => `<button class="btn ghost" data-q="${q.n}">${esc(qLabel(q.n))}</button>`).join("")}${list.length > shown.length ? `<span class="note">等 ${list.length} 題</span>` : ""}</div>
+    <div class="row"><button class="btn text" data-act="void-keep-all">這些都仍然保留標記，不再提醒</button></div>
+  </section>`;
+}
+function voidFocus(id){ const el = document.getElementById(id); if (el){ el.focus({preventScroll: true}); if (el.scrollIntoView) el.scrollIntoView({block: "nearest"}); } }
+function voidOpen(n, where){
+  if (!byN[n] || (!canUserVoid(n) && !userVoid(n))) return;
+  voidForm = {n, where};
+  render();
+  voidFocus("vf-note");
+}
+function voidCancel(){
+  const f = voidForm; voidForm = null;
+  render();
+  if (!f) return;
+  const b = document.querySelector(`[data-act="void-open"][data-n="${f.n}"]`);
+  if (b) b.focus({preventScroll: true}); else voidFocus("qh");
+}
+function voidSave(n, where){
+  const el = document.getElementById("vf-note");
+  const raw = el ? el.value : (voidForm && voidForm.note) || "";
+  const note = String(raw).trim().slice(0, VOID_NOTE_MAX);
+  const edit = userVoid(n);
+  if (!edit && !canUserVoid(n)){ voidForm = null; render(); return; }
+  const s = state.session;
+  if (!edit && view === "quiz" && s && currentN() === n){ timerStop(); if (clsSel && clsSel.n === n) clsSel = null; }
+  state.voids = Object.assign({}, state.voids, {[n]: {on: true, t: Date.now(), note, h: voidFp(n)}});   // 改理由時也看過現在的題目了，指紋一起更新
+  voidForm = null;
+  rebuildQ();
+  commit();
+  render();
+  voidFocus("vh");
+}
+/* 「仍然保留標記」：題目改過，看過之後還是有問題。指紋換成現在的，不再提醒；理由不動。all：主頁一次保留全部改過的。 */
+function voidKeep(ns){
+  const t = Date.now(), next = Object.assign({}, state.voids);
+  let hit = 0;
+  ns.forEach(n => { const v = state.voids && state.voids[n]; if (v && v.on === true && userVoidStale(n)){ next[n] = Object.assign({}, v, {t, h: voidFp(n)}); hit++; } });
+  if (!hit) return;
+  state.voids = next;
+  commit();
+  render();
+}
+function voidUndo(n, where){
+  const v = state.voids && state.voids[n];
+  if (!v || v.on !== true) return;
+  state.voids = Object.assign({}, state.voids, {[n]: Object.assign({}, v, {on: false, t: Date.now()})});
+  voidForm = null;
+  rebuildQ();
+  commit();
+  render();
+  if (where === "quiz") timerStart();
+  voidFocus("qh");
 }
 function renderQuiz(){
   const s = state.session;
   const n = currentN();
   const q = byN[n];
-  if (q && q.void) return voidQuizHTML(s, n, q);
+  if (q && voidShown(s, n)) return voidQuizHTML(s, n, q);
   const abbr = q.type === "abbr";
   const drag = q.type === "order" || q.type === "match";
   const idd = q.type === "imgdd";
@@ -5993,6 +6185,7 @@ function renderQuiz(){
         ? `<p class="nextrev">這次作答不列入紀錄。<button class="btn text" data-act="exclude">改回列入紀錄</button></p>`
         : `<p class="nextrev"><button class="btn text" data-act="exclude">這次不列入紀錄</button></p>`) : ""}
       ${isUserExtra(n) ? `<p class="nextrev"><button class="btn text" data-act="edit-extra" data-k="${n - EXTRA_BASE}">編輯這題</button></p>` : ""}
+      ${voidAskHTML(n, "quiz")}
     </div>
     <div class="nextrow">
       <span class="keys">${s.mode === "lucky" ? "按 Enter 再來一題，按 M 標記" : "按 Enter 繼續，按 M 標記"}</span>
@@ -6052,27 +6245,29 @@ function renderQuiz(){
     <input id="guess" class="recall-input" type="text" maxlength="200" autocomplete="off" spellcheck="false"${draftAttr(n)} value="${esc(guessVal)}">
     <button class="btn primary big" data-act="reveal">顯示選項</button>
   </div>` : `${note ? `<p class="yourguess">你想到的答案：<span>${esc(note)}</span></p>` : ""}${mq && !answered ? `<p class="multi-hint">${multiHint(q, true)}</p>` : ""}<div class="opts${mq ? " multi" : ""}">${opts}</div>${mq && !answered ? `<div class="dsubmit gu"><button class="btn primary big" data-act="multi-submit" ${msel.length ? "" : "disabled"}>送出答案${msel.length ? `（已選 ${msel.length} 個）` : ""}</button>${GIVEUP_BTN}</div>` : !answered && !reviewMiss && !s.exam ? `<div class="dsubmit gu">${GIVEUP_BTN}</div>` : ""}`}`}
-  ${fb}`;
+  ${fb}${!answered && !reviewMiss && !s.exam ? voidAskHTML(n, "quiz") : ""}`;
 }
 
 function renderSummary(){
   const s = state.session;
-  const all = s.ids.map(n => ({n, answered: s.answers[n] !== undefined, ok: isRight(n, s.answers[n]), ex: !!(s.excluded && s.excluded[n])}));
+  const all = s.ids.map(n => ({n, answered: s.answers[n] !== undefined, ok: isRight(n, s.answers[n]), ex: !!(s.excluded && s.excluded[n]), vd: isVoid(n)}));
   const exCount = all.filter(r => r.ex).length;
+  /* 這一回裡標成不可作答的題目（自己標的，見 voidShown）：練習不計分；模擬考的交卷成績不變，調整後的分數扣掉它們。 */
+  const vdCount = all.filter(r => r.vd && !r.ex).length;
   /* 模擬考（C2）：主分數、及格判斷、各章節和下面的清單都用交卷當下的結果（s.score；較舊的引擎交卷的沒有，
      就照目前的作答、不扣掉排除的題目算）。排除或改判後的分數另外寫一行。練習照舊扣掉不列入紀錄的題目。 */
   const subOk = s.exam ? new Set(s.score && Array.isArray(s.score.ok) ? s.score.ok : all.filter(r => r.ok).map(r => r.n)) : null;
-  const res = s.exam ? all.map(r => Object.assign({}, r, {ok: subOk.has(r.n)})) : all.filter(r => !r.ex);
+  const res = s.exam ? all.map(r => Object.assign({}, r, {ok: subOk.has(r.n)})) : all.filter(r => !r.ex && !r.vd);
   const right = res.filter(r => r.ok).length;
   const wrong = res.filter(r => s.exam ? !r.ok : (r.answered && !r.ok));
-  const adjList = s.exam ? all.filter(r => !r.ex) : null;
-  const overN = s.exam ? all.filter(r => !r.ex && s.answers[r.n] && s.answers[r.n].override).length : 0;
+  const adjList = s.exam ? all.filter(r => !r.ex && !r.vd) : null;
+  const overN = s.exam ? all.filter(r => !r.ex && !r.vd && s.answers[r.n] && s.answers[r.n].override).length : 0;
   const adjRight = s.exam ? adjList.filter(r => r.ok).length : 0;
-  const adjusted = !!(s.exam && (exCount || overN || adjRight !== right));
+  const adjusted = !!(s.exam && (exCount || vdCount || overN || adjRight !== right));
   const snippet = n => { const q = byN[n]; const t = q.type === "abbr" ? q.ans : qFirstLine(q); return t.length > 90 ? t.slice(0, 90) + "…" : t; };
   const unanswered = res.filter(r => !r.answered).length;
   /* 重練：答錯和沒作答的題目，扣掉不列入紀錄的（和按下「再練」時的判斷一樣）。 */
-  const again = s.exam ? all.filter(r => !r.ex && !r.ok).length : wrong.length + unanswered;
+  const again = s.exam ? all.filter(r => !r.ex && !r.vd && !r.ok).length : wrong.length + unanswered;
   let timeBlock = "";
   if (s.timer){
     const t = s.timer, done = res.filter(r => r.answered).length;
@@ -6092,8 +6287,8 @@ function renderSummary(){
   /* 沒作答（C3）：算 0 分，但沒有記成答錯，不進錯題複習；分開寫答錯幾題、沒作答幾題。 */
   const wrongAns = s.exam ? res.filter(r => r.answered && !r.ok).length : 0;
   const adjLine = !adjusted ? "" : `<p class="adj">${!adjList.length
-    ? `檢討時把全部題目設成不列入紀錄，沒有可計分的題目。`
-    : `檢討後${[exCount ? `扣掉不列入紀錄的 ${exCount} 題` : "", overN ? `改判答對 ${overN} 題` : ""].filter(Boolean).join("、")}：答對 ${adjRight} / ${adjList.length} 題（${pctText(adjRight, adjList.length)}，${passOf(adjRight, adjList.length) ? "達到" : "未達"}及格線）。`}只供參考，上面的交卷成績和主頁記下的成績不變。</p>`;
+    ? (vdCount ? `檢討時把全部題目設成不列入紀錄或標成不可作答，沒有可計分的題目。` : `檢討時把全部題目設成不列入紀錄，沒有可計分的題目。`)
+    : `檢討後${[exCount ? `扣掉不列入紀錄的 ${exCount} 題` : "", vdCount ? `扣掉標成不可作答的 ${vdCount} 題` : "", overN ? `改判答對 ${overN} 題` : ""].filter(Boolean).join("、")}：答對 ${adjRight} / ${adjList.length} 題（${pctText(adjRight, adjList.length)}，${passOf(adjRight, adjList.length) ? "達到" : "未達"}及格線）。`}只供參考，上面的交卷成績和主頁記下的成績不變。</p>`;
   /* 這一回出到兩個以上的章節時，列出各章節答對幾題（模擬考的沒作答算答錯，和上面的總分一致）。 */
   const chRes = !CHAPTERS.length ? [] : CHAPTERS.map(c => c.key).concat([""])
     .map(k => { const l = res.filter(r => chOf(r.n) === k); return {k, total: l.length, right: l.filter(r => r.ok).length}; }).filter(x => x.total);
@@ -6113,11 +6308,11 @@ function renderSummary(){
     ${s.exam ? `<p class="score">得分 <strong>${pctText(right, res.length)}</strong>，${pass ? "達到" : "未達"}參考及格線 ${CONFIG.passLine}%${showNeed ? `（這回要答對 ${needN} 題${CONFIG.passNote ? "；" + esc(CONFIG.passNote) : ""}）` : CONFIG.passNote ? `（${esc(CONFIG.passNote)}）` : ""}。${unanswered ? `答錯 ${wrongAns} 題、沒作答 ${unanswered} 題，沒作答算 0 分。` : ""}</p>
     ${unanswered ? `<p class="sub">沒作答的題目不會記成答錯，主頁的「錯題複習」不含這 ${unanswered} 題，仍算「還沒做過」；要再練可以按下面的「再練答錯和沒作答的」。</p>` : ""}${adjLine}
     <div class="row" style="margin-top:12px"><button class="btn primary" data-act="exam-review" data-i="0">逐題檢討</button></div>` : ""}${wantNote}
-    <p class="sub">${exCount ? `另有 ${exCount} 題不列入紀錄。` : ""}${wrong.length ? (s.exam ? "下面是答錯和沒作答的題目，點一題可以直接看那題的檢討。" : "下面是這回答錯的題目，點一題可以再練一次。") : unanswered ? "作答過的題目全部答對。" : res.length ? "這回全部答對。" : ""}</p>
+    <p class="sub">${exCount ? `另有 ${exCount} 題不列入紀錄。` : ""}${!s.exam && vdCount ? `另有 ${vdCount} 題標成不可作答，不計分。` : ""}${wrong.length ? (s.exam ? "下面是答錯和沒作答的題目，點一題可以直接看那題的檢討。" : "下面是這回答錯的題目，點一題可以再練一次。") : unanswered ? "作答過的題目全部答對。" : res.length ? "這回全部答對。" : ""}</p>
     ${timeBlock}
     ${chBlock}${caseBlock}
   </header>
-  ${wrong.length ? `<ol class="wl">${wrong.map(r => `<li><button class="wrow" ${s.exam ? `data-act="exam-review" data-i="${s.ids.indexOf(r.n)}"` : `data-q="${r.n}"`}><span class="wn">${esc(qLabel(r.n))}</span>${boxesHTML(r.n)}<span class="wt">${esc(snippet(r.n))}</span>${!r.answered ? `<span class="wm">沒作答</span>` : s.answers[r.n] && s.answers[r.n].gaveUp ? `<span class="wm">直接看答案</span>` : ""}${r.ex ? `<span class="wm">不列入紀錄</span>` : s.exam && s.answers[r.n] && s.answers[r.n].override ? `<span class="wm">已改判答對</span>` : ""}${isMarked(r.n) ? `<span class="wm">已標記</span>` : ""}</button></li>`).join("")}</ol>` : `<p class="allright">答錯過的題目已經從題庫地圖上標出來，之後可以用「錯題複習」再練。</p>`}
+  ${wrong.length ? `<ol class="wl">${wrong.map(r => `<li><button class="wrow" ${s.exam ? `data-act="exam-review" data-i="${s.ids.indexOf(r.n)}"` : `data-q="${r.n}"`}><span class="wn">${esc(qLabel(r.n))}</span>${boxesHTML(r.n)}<span class="wt">${esc(snippet(r.n))}</span>${!r.answered ? `<span class="wm">沒作答</span>` : s.answers[r.n] && s.answers[r.n].gaveUp ? `<span class="wm">直接看答案</span>` : ""}${r.ex ? `<span class="wm">不列入紀錄</span>` : r.vd ? `<span class="wm">不可作答</span>` : s.exam && s.answers[r.n] && s.answers[r.n].override ? `<span class="wm">已改判答對</span>` : ""}${isMarked(r.n) ? `<span class="wm">已標記</span>` : ""}</button></li>`).join("")}</ol>` : `<p class="allright">答錯過的題目已經從題庫地圖上標出來，之後可以用「錯題複習」再練。</p>`}
   <div class="row">
     ${again ? `<button class="btn primary big" data-act="retry-wrong">${unanswered ? `再練答錯和沒作答的 ${again} 題` : `再練這回答錯的 ${again} 題`}</button>` : ""}
     <button class="btn ghost" data-act="home">回到總覽</button>
@@ -6138,6 +6333,10 @@ function render(scrollTop){
   const bkp = document.getElementById("bk-paste");
   let bkSel = null;
   if (bkp){ bk.paste = bkp.value; if (document.activeElement === bkp) bkSel = [bkp.selectionStart, bkp.selectionEnd]; }
+  /* 「有爭議」的理由也一樣：重畫前收起來、重畫後放回去，正在打字時連游標一起保留。 */
+  const vfn = document.getElementById("vf-note");
+  let vfSel = null;
+  if (vfn && voidForm && Number(vfn.dataset.n) === voidForm.n){ voidForm.note = vfn.value; if (document.activeElement === vfn) vfSel = [vfn.selectionStart, vfn.selectionEnd]; }
   if ((view === "quiz" || view === "summary") && !state.session) view = "home";
   if (replaceAsk && (view !== "home" || !sessBusy(state.session))) replaceAsk = null;   // 那一回已經結束、或離開主頁時，這個詢問就作廢
   if (view === "edit" && !form) view = "extras";
@@ -6150,6 +6349,7 @@ function render(scrollTop){
     : view === "extras" ? renderExtras() : view === "edit" ? renderEdit() : view === "print" && printCfg ? renderPrint() : view === "browse" && browse ? renderBrowse() : renderHome());
   if (caseBody0){ const nb = document.getElementById("case-body"); if (nb && nb.dataset.case === caseBody0.dataset.case){ nb.replaceWith(caseBody0); caseBody0.scrollTop = caseScroll0; } }
   if (bkSel){ const el = document.getElementById("bk-paste"); if (el){ el.focus({preventScroll: true}); try { el.setSelectionRange(bkSel[0], bkSel[1]); } catch(e){} } }
+  if (vfSel){ const el = document.getElementById("vf-note"); if (el){ el.focus({preventScroll: true}); try { el.setSelectionRange(vfSel[0], vfSel[1]); } catch(e){} } }
   if (scrollTop){
     window.scrollTo(0, 0);
     if (view === "quiz"){
@@ -6471,6 +6671,12 @@ $app.addEventListener("click", e => {
   if (act === "overtime"){ const t = tmr(); if (t){ t.cont = true; commit(); render(true); timerStart(); } return; }
   if (act === "finish" && state.session && state.session.exam && !state.session.submitted){ submitExam(); return; }
   if (act === "finish"){ timerStop(); state.session.done = true; commit(); view = "summary"; render(true); return; }
+  if (act === "void-open"){ voidOpen(Number(b.dataset.n), b.dataset.where === "browse" ? "browse" : "quiz"); return; }
+  if (act === "void-save"){ voidSave(Number(b.dataset.n), b.dataset.where === "browse" ? "browse" : "quiz"); return; }
+  if (act === "void-cancel"){ voidCancel(); return; }
+  if (act === "void-keep"){ const n = Number(b.dataset.n); voidKeep([n]); const nb = document.querySelector(`[data-act="void-undo"][data-n="${n}"]`); if (nb) nb.focus({preventScroll: true}); return; }
+  if (act === "void-keep-all"){ voidKeep(ALLQ.filter(q => userVoidStale(q.n)).map(q => q.n)); voidFocus("map-title"); return; }
+  if (act === "void-undo"){ voidUndo(Number(b.dataset.n), b.dataset.where === "browse" ? "browse" : "quiz"); return; }
   if (act === "mark"){
     const n = currentN(); if (n === null) return;
     toggleMark(n); render();
@@ -6518,11 +6724,12 @@ $app.addEventListener("click", e => {
       resetTimer = setTimeout(() => { resetArmed = false; if (view === "home") render(); }, 4000);
     } else {
       resetArmed = false; clearTimeout(resetTimer);
-      const keepExtras = state.extras, keepGroups = state.groups, keepV = stateV();
+      const keepExtras = state.extras, keepGroups = state.groups, keepVoids = state.voids, keepV = stateV();
       state = blankState();
       if (keepV === 2) state.v = 2;
       state.extras = keepExtras;
       state.groups = keepGroups;
+      state.voids = keepVoids || {};   // 自己標的不可作答是對題目的判斷，不是作答進度，清除時保留
       state.resetAt = Date.now();
       commit();
       render();
@@ -6531,6 +6738,11 @@ $app.addEventListener("click", e => {
 });
 
 document.addEventListener("keydown", e => {
+  /* 填寫「有爭議」的理由時：Esc 取消，其他按鍵都只是打字（不換題、不選答案、不送出）。 */
+  if (e.target && e.target.closest && e.target.closest(".voidform")){
+    if (e.key === "Escape" && !e.isComposing){ e.preventDefault(); voidCancel(); }
+    return;
+  }
   if (view === "browse" && browse && !browse.done){
     if (e.metaKey || e.ctrlKey || e.altKey || e.isComposing) return;
     const onBtn = !!(e.target && e.target.closest && e.target.closest("button, input"));
@@ -6546,9 +6758,11 @@ document.addEventListener("keydown", e => {
   if (e.isComposing || e.keyCode === 229) return;
   if (timerHalted()) return;
   const s = state.session, n = currentN();
-  if (isVoid(n)){
+  if (voidShown(s, n)){
     /* 不可作答的畫面：Enter 和 → 等於按下方的主要按鈕，其他按鍵（數字、字母、M、Shift 組合）都不作用。 */
     if ((e.key === "Enter" || e.key === "ArrowRight") && !e.shiftKey && !(e.target && e.target.closest && e.target.closest("button"))){ e.preventDefault(); next(); }
+    /* 多題的練習裡（自己在這一回標的題目）← 照常回上一題。 */
+    else if (e.key === "ArrowLeft" && !e.shiftKey && !s.exam && s.ids.length > 1 && !(e.target && e.target.closest && e.target.closest("button, input, textarea"))){ e.preventDefault(); goTo(s.i - 1); }
     return;
   }
   const answered = s.answers[n] !== undefined || !!(s.exam && s.submitted);
