@@ -30,6 +30,7 @@ python3 -m pytest tests/browser -q            # 瀏覽器回歸測試
 | `test_build.py` | `build.py` 的題庫檢查：答案位置寫成 `true`、`false`；易混淆組的 `qs` 放陣列、物件、布林、空值、小數、文字、重複或不存在的題號；`passLine`、`pace` 超出範圍、小數或文字（含邊界值和沒寫時的預設）。錯誤要指出題號和欄位、不能印出 Python 的錯誤訊息、預設建置不產生 HTML；所有測試題庫和範例題庫照樣通過。匯出的題庫檔：`--bank` 直接產生（圖片跟著檔案走，`--images-json` 優先）、`--extract` 拆成 `bank.json`、`images.json`、`extras.json`；作答紀錄備份、版本太新、壞掉的檔案和一般題庫 JSON 給看得懂的說明；`config.bankExport` 只能是 `true`、`false` |
 | `browser/test_d_parity.py` | 同一份題庫給 `build.py` 和頁面的 `loadBank` 讀：`build.py` 通過時頁面要採用每一題、每一個易混淆組，答案和設定值不變；頁面丟掉或改用預設值的（`passLine`、`pace`、`bankExport`），`build.py` 要在同一題、同一組、同一個欄位報錯，頁面也要提醒 |
 | `browser/test_e_bank_export.py` | 主頁「匯出題庫」：匯出的 `bank`、`images` 和資料區塊一字不差，`build.py --bank`、`--extract` 拿它重新產生或拆回的結果和原本一樣；作答者新增的補充題和自訂題組要勾選才帶、刪掉的不帶、不混進題庫、不改作答紀錄；`config.bankExport` 是 `false` 時沒有按鈕、寫錯時照常顯示並提醒；不能寫入剪貼簿時的文字框、Claude 的 `downloads` 能力和沒有下載能力時只能複製 |
+| `browser/test_f_manual_void.py` | 作答的人自己把題目標成「有爭議，不可作答」：理由可寫可不寫、可以改，Esc 和取消不改任何東西，理由欄裡打字不觸發作答快速鍵；題庫地圖、圖例和出題範圍的題數，取消標記後作答紀錄回來；練習成績頁不計分、模擬考交卷成績不變只調整另一行、還沒交卷沒有按鈕；考我一題、快速瀏覽、上一題回看和重新整理；清除所有進度保留、備份匯出匯入依時間合併、帳號同步（含較舊引擎寫的沒有 `voids` 的帳號資料）；題庫標的不可作答和自己新增的補充題沒有按鈕；題庫更新後（`kinds-v1` → `kinds-v2`）只有標記之後內容改過的題目提醒，和答案無關的順序不算，標記不自動取消，「仍然保留標記」、改理由和一次全部保留之後不再提醒 |
 | `browser/test_regression.py` | 既有功能：604 題整套模擬考續答和交卷、範例題庫七種題型的直接看答案、模擬考交卷後逐題檢討 |
 
 ## 測試資料
